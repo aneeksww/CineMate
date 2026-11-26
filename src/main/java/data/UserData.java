@@ -12,9 +12,11 @@ public class UserData {
 
         System.out.println("saving: " + tgID + " / " + username);
         String sql = """
-                INSERT OR IGNORE INTO users (tg_id, username)
-                VALUES(?, ?)
-                """;
+                INSERT INTO users (tg_id, username)
+                                VALUES (?, ?)
+                                ON CONFLICT(tg_id)
+                                DO UPDATE SET username = excluded.username
+                                """;
         try (Connection connection = db_connection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
@@ -25,7 +27,6 @@ public class UserData {
 
             System.out.println("rows changed: " + rows);
 
-            statement.execute();
         }
     }
 }

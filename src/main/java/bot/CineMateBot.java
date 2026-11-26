@@ -25,6 +25,8 @@ import service.collectionService;
 import service.movieService;
 import service.reviewService;
 
+import model.ApiMovie;
+
 public class CineMateBot implements LongPollingUpdateConsumer {
 
     private final TelegramClient telegramClient;
@@ -36,8 +38,9 @@ public class CineMateBot implements LongPollingUpdateConsumer {
     // FSM
     private final Map<Long, String> userStates = new HashMap<>();
     private final Map<Long, String> tempTitles = new HashMap<>();
-    private final Map<Long, Integer> tempMovieIds = new HashMap<>(); // для оценки
-    private final Map<Long, Integer> tempRatings = new HashMap<>();  // для оценки
+    private final Map<Long, Integer> tempMovieIds = new HashMap<>();
+    private final Map<Long, Integer> tempRatings = new HashMap<>();
+    private final Map<Long, ApiMovie> tempApiMovies = new HashMap<>();
 
     public CineMateBot(String token,
                        movieService movieService,
@@ -86,8 +89,29 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                         sendPhoto(ChatID, "images/my_movies.jpg", text, kb);
                     }
                     case "random_mine" -> sendPhoto(ChatID, "images/random_mine.jpg", collectionService.getRandomFromUser(userIdLong), backKeyboard());
-                    case "local_movies" -> sendPhoto(ChatID, "images/base_movies.jpg", movieService.getBaseMovies(), backKeyboard());
-                    case "random_local" -> sendPhoto(ChatID, "images/random_base.jpg", movieService.getRandomFromBase(), backKeyboard());
+                    case "local_movies" -> {
+                        Map<Integer, String> genres = movieService.getGenres();
+
+                        if (genres.isEmpty()) {
+                            sendPhoto(ChatID, "images/base_movies.jpg",
+                                    "В базе пока нет жанров.", backKeyboard());
+                        } else {
+                            sendPhoto(ChatID, "images/base_movies.jpg",
+                                    "🎬 <b>Выбери жанр:</b>", genreKeyboard(genres));
+                        }
+                    }
+                    case "random_local" -> {
+                        Map<Integer, String> genres = movieService.getGenres();
+
+                        if (genres.isEmpty()) {
+                            sendPhoto(ChatID, "images/random_base.jpg",
+                                    "В базе пока нет фильмов.", backKeyboard());
+                        } else {
+                            sendPhoto(ChatID, "images/random_base.jpg",
+                                    "🎲 <b>Выбери жанр для случайного фильма:</b>",
+                                    genreKeyboardForRandom(genres));
+                        }
+                    }
 
                     case "cancel_add", "cancel_delete", "cancel_review" -> {
                         userStates.remove(userIdLong);
@@ -125,14 +149,18 @@ public class CineMateBot implements LongPollingUpdateConsumer {
 
                     // кнопки динамические
                     default -> {
-                        if (data.startsWith("genre_")) {
-                            int genreId = Integer.parseInt(data.substring("genre_".length()));
-                            String title = tempTitles.get(userIdLong);
-                            if (title != null) {
-                                String result = movieService.addMovie(userIdLong, title, genreId);
-                                userStates.remove(userIdLong);
-                                tempTitles.remove(userIdLong);
-                                sendPhoto(ChatID, "images/welcome.jpg", result, mainMenu());
+                        if (data.equals("confirm_add_movie")) {
+                            ApiMovie apiMovie = tempApiMovies.get(userIdLong);
+                            if (apiMovie != null) {
+                                int movieId = movieService.saveMovie(apiMovie);
+                                if (movieId != -1) {
+                                    String result = movieService.addMovie(userIdLong, "Тестовый фильм", movieId);
+                                    userStates.remove(userIdLong);
+                                    tempApiMovies.remove(userIdLong);
+                                    sendPhoto(ChatID, "images/welcome.jpg", result, mainMenu());
+                                } else {
+                                    sendMsg(ChatID, "Не удалось сохранить фильм. Попробуй ещё раз.", backKeyboard());
+                                }
                             }
                         } else if (data.startsWith("revmovie_")) {
                             int movieId = Integer.parseInt(data.substring("revmovie_".length()));
@@ -148,6 +176,26 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                             int movieId = Integer.parseInt(data.substring("delete_".length()));
                             sendPhoto(ChatID, "images/my_movies.jpg", collectionService.deleteFromUserCollection(userIdLong, movieId), backKeyboard());
                         }
+                        else if (data.startsWith("genre_")) {
+                            int genreId = Integer.parseInt(
+                                    data.substring("genre_".length())
+                            );
+
+                            String result = movieService.getTopMoviesByGenre(genreId);
+
+                            sendPhoto(ChatID, "images/base_movies.jpg",
+                                    result, backKeyboard());
+                        }
+                        else if (data.startsWith("random_genre_")) {
+                            int genreId = Integer.parseInt(
+                                    data.substring("random_genre_".length())
+                            );
+
+                            String result = movieService.getRandomFromBase(genreId);
+
+                            sendPhoto(ChatID, "images/random_base.jpg",
+                                    result, backKeyboard());
+                        }
                     }
                 }
                 return;
@@ -160,15 +208,45 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                 long userIdLong = update.getMessage().getFrom().getId();
 
                 if ("AWAITING_TITLE".equals(userStates.get(userIdLong))) {
+
                     if (text.startsWith("/")) {
                         userStates.remove(userIdLong);
                         tempTitles.remove(userIdLong);
-                        sendPhoto(chatId, "images/welcome.jpg", "🚫 Добавление отменено.", mainMenu());
+                        sendPhoto(chatId, "images/welcome.jpg",
+                                "🚫 Добавление отменено.", mainMenu());
                         return;
                     }
-                    tempTitles.put(userIdLong, text);
-                    userStates.put(userIdLong, "AWAITING_GENRE");
-                    sendPhoto(chatId, "images/add_movie.jpg", "🎭 Для фильма <b>«" + text + "»</b> выберите жанр:", genreKeyboard());
+
+                    sendMsg(chatId, "🔎 Ищу фильм...", backKeyboard());
+
+                    ApiMovie apiMovie = movieService.findMovieByTitle(text);
+
+                    if (apiMovie == null) {
+                        userStates.remove(userIdLong);
+                        sendPhoto(chatId, "images/add_movie.jpg",
+                                "😔 Фильм не найден или сервис временно недоступен. Попробуй другое название.",
+                                backKeyboard());
+                        return;
+                    }
+
+                    tempApiMovies.put(userIdLong, apiMovie);
+                    userStates.put(userIdLong, "AWAITING_MOVIE_CONFIRMATION");
+
+                    String description = apiMovie.getDescription();
+
+                    if (description == null || description.equals("N/A")) {
+                        description = "Описание отсутствует.";
+                    }
+
+                    String result = "🎬 <b>" + apiMovie.getTitle() + "</b>\n\n"
+                            + "📅 Год: " + apiMovie.getYear() + "\n"
+                            + "⭐ IMDb: " + apiMovie.getRating() + "\n\n"
+                            + description
+                            + "\n\nДобавить этот фильм в свою подборку?";
+
+                    sendPhoto(chatId, "images/add_movie.jpg",
+                            result, confirmMovieKeyboard());
+
                     return;
                 }
 
@@ -229,14 +307,89 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                 .build();
     }
 
-    private InlineKeyboardMarkup genreKeyboard() {
+    private InlineKeyboardMarkup confirmMovieKeyboard() {
         return InlineKeyboardMarkup.builder()
-                .keyboardRow(new InlineKeyboardRow(InlineKeyboardButton.builder().text("💥 Боевик").callbackData("genre_1").build(), InlineKeyboardButton.builder().text("😂 Комедия").callbackData("genre_2").build()))
-                .keyboardRow(new InlineKeyboardRow(InlineKeyboardButton.builder().text("🎭 Драма").callbackData("genre_3").build(), InlineKeyboardButton.builder().text("🚀 Фантастика").callbackData("genre_4").build()))
-                .keyboardRow(new InlineKeyboardRow(InlineKeyboardButton.builder().text("👻 Ужасы").callbackData("genre_5").build(), InlineKeyboardButton.builder().text("🔪 Триллер").callbackData("genre_6").build()))
-                .keyboardRow(new InlineKeyboardRow(InlineKeyboardButton.builder().text("❤️ Мелодрама").callbackData("genre_7").build(), InlineKeyboardButton.builder().text("🕵️ Детектив").callbackData("genre_8").build()))
-                .keyboardRow(new InlineKeyboardRow(InlineKeyboardButton.builder().text("❌ Отмена").callbackData("cancel_add").build()))
+                .keyboardRow(new InlineKeyboardRow(
+                        InlineKeyboardButton.builder()
+                                .text("✅ Добавить")
+                                .callbackData("confirm_add_movie")
+                                .build(),
+                        InlineKeyboardButton.builder()
+                                .text("❌ Отмена")
+                                .callbackData("cancel_add")
+                                .build()
+                ))
                 .build();
+    }
+
+    private InlineKeyboardMarkup genreKeyboard(Map<Integer, String> genres) {
+        InlineKeyboardMarkup.InlineKeyboardMarkupBuilder builder =
+                InlineKeyboardMarkup.builder();
+
+        List<Map.Entry<Integer, String>> entries =
+                new java.util.ArrayList<>(genres.entrySet());
+
+        for (int i = 0; i < entries.size(); i += 2) {
+            InlineKeyboardButton first = InlineKeyboardButton.builder()
+                    .text(entries.get(i).getValue())
+                    .callbackData("genre_" + entries.get(i).getKey())
+                    .build();
+
+            if (i + 1 < entries.size()) {
+                InlineKeyboardButton second = InlineKeyboardButton.builder()
+                        .text(entries.get(i + 1).getValue())
+                        .callbackData("genre_" + entries.get(i + 1).getKey())
+                        .build();
+
+                builder.keyboardRow(new InlineKeyboardRow(first, second));
+            } else {
+                builder.keyboardRow(new InlineKeyboardRow(first));
+            }
+        }
+
+        builder.keyboardRow(new InlineKeyboardRow(
+                InlineKeyboardButton.builder()
+                        .text("⬅ Главное меню")
+                        .callbackData("main_menu")
+                        .build()
+        ));
+
+        return builder.build();
+    }
+
+    private InlineKeyboardMarkup genreKeyboardForRandom(Map<Integer, String> genres) {
+        InlineKeyboardMarkup.InlineKeyboardMarkupBuilder builder =
+                InlineKeyboardMarkup.builder();
+
+        List<Map.Entry<Integer, String>> entries =
+                new java.util.ArrayList<>(genres.entrySet());
+
+        for (int i = 0; i < entries.size(); i += 2) {
+            InlineKeyboardButton first = InlineKeyboardButton.builder()
+                    .text(entries.get(i).getValue())
+                    .callbackData("random_genre_" + entries.get(i).getKey())
+                    .build();
+
+            if (i + 1 < entries.size()) {
+                InlineKeyboardButton second = InlineKeyboardButton.builder()
+                        .text(entries.get(i + 1).getValue())
+                        .callbackData("random_genre_" + entries.get(i + 1).getKey())
+                        .build();
+
+                builder.keyboardRow(new InlineKeyboardRow(first, second));
+            } else {
+                builder.keyboardRow(new InlineKeyboardRow(first));
+            }
+        }
+
+        builder.keyboardRow(new InlineKeyboardRow(
+                InlineKeyboardButton.builder()
+                        .text("⬅ Главное меню")
+                        .callbackData("main_menu")
+                        .build()
+        ));
+
+        return builder.build();
     }
 
     private InlineKeyboardMarkup deleteMovieKeyboard(long userId) {
