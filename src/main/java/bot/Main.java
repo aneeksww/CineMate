@@ -21,6 +21,23 @@ public class Main {
 
     public static void main(String[] args) throws TelegramApiException, SQLException {
 
+        String botToken = System.getenv("BOT_TOKEN");
+        String omdbApiKey = System.getenv("OMDB_API_KEY");
+
+        if (botToken == null || botToken.isBlank()) {
+            throw new IllegalStateException(
+                    "Не задана переменная окружения BOT_TOKEN. "
+                            + "Укажите токен Telegram-бота."
+            );
+        }
+
+        if (omdbApiKey == null || omdbApiKey.isBlank()) {
+            throw new IllegalStateException(
+                    "Не задана переменная окружения OMDB_API_KEY. "
+                            + "Укажите ключ доступа к OMDb API."
+            );
+        }
+
         DB_connection.initializeDatabase();
         log.info("db started");
 
@@ -40,16 +57,14 @@ public class Main {
 
         initializer.fillDatabase();
 
-        String token = System.getenv("BOT_TOKEN");
-
         TelegramBotsLongPollingApplication botsApplication =
                 new TelegramBotsLongPollingApplication();
 
         CineMateBot bot = new CineMateBot(
-                token, movieService, collectionService, reviewService
+                botToken, movieService, collectionService, reviewService
         );
 
-        botsApplication.registerBot(token, bot);
+        botsApplication.registerBot(botToken, bot);
 
         log.info("bot started");
 

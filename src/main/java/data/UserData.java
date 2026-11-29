@@ -10,7 +10,6 @@ public class UserData {
 
     public void SaveUser (long tgID, String username) throws SQLException {
 
-        System.out.println("saving: " + tgID + " / " + username);
         String sql = """
                 INSERT INTO users (tg_id, username)
                                 VALUES (?, ?)

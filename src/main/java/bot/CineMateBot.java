@@ -71,7 +71,7 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                     userStates.remove(userIdLong);
                     tempTitles.remove(userIdLong);
                     sendPhoto(ChatID, "images/welcome.jpg", "🏠 <b>Главное меню</b>\n\nКуда отправимся?", mainMenu());
-                    return;
+                    continue;
                 }
 
                 // кнопки меню
@@ -198,7 +198,7 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                         }
                     }
                 }
-                return;
+                continue;
             }
 
             // текст от пользлвателя
@@ -214,7 +214,7 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                         tempTitles.remove(userIdLong);
                         sendPhoto(chatId, "images/welcome.jpg",
                                 "🚫 Добавление отменено.", mainMenu());
-                        return;
+                        continue;
                     }
 
                     sendMsg(chatId, "🔎 Ищу фильм...", backKeyboard());
@@ -226,7 +226,7 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                         sendPhoto(chatId, "images/add_movie.jpg",
                                 "😔 Фильм не найден или сервис временно недоступен. Попробуй другое название.",
                                 backKeyboard());
-                        return;
+                        continue;
                     }
 
                     tempApiMovies.put(userIdLong, apiMovie);
@@ -247,7 +247,7 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                     sendPhoto(chatId, "images/add_movie.jpg",
                             result, confirmMovieKeyboard());
 
-                    return;
+                    continue;
                 }
 
                 //  комментарий к отзыву
@@ -261,7 +261,7 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                     tempRatings.remove(userIdLong);
 
                     sendPhoto(chatId, "images/welcome.jpg", result, mainMenu());
-                    return;
+                    continue;
                 }
 
                 // /start
