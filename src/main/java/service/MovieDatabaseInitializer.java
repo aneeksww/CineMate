@@ -6,9 +6,9 @@ import model.ApiMovie;
 
 public class MovieDatabaseInitializer {
 
-    private final movieService movieService;
+    private final MovieService movieService;
 
-    public MovieDatabaseInitializer(movieService movieService) {
+    public MovieDatabaseInitializer(MovieService movieService) {
         this.movieService = movieService;
     }
 

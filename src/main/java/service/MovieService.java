@@ -1,12 +1,11 @@
 package service;
 
-import database.db_connection;
-import model.movie;
+import database.DB_connection;
+import model.Movie;
 
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
 import java.util.Map;
 import java.util.LinkedHashMap;
 
@@ -14,7 +13,7 @@ import api.ExternalMovieApi;
 import model.ApiMovie;
 
 
-public class movieService {
+public class MovieService {
 
     public String startAddMovie(long userId) {
         return "Введите название фильма:";
@@ -28,14 +27,14 @@ public class movieService {
                 " WHERE mg.movie_id = m.id LIMIT 1) AS genre " +
                 "FROM movies m " +
                 "WHERE m.source = 'API'";
-        List<movie> movies = new ArrayList<>();
+        List<Movie> movies = new ArrayList<>();
 
-        try (Connection connection = db_connection.getConnection();
+        try (Connection connection = DB_connection.getConnection();
              PreparedStatement stmt = connection.prepareStatement(sql);
              ResultSet rs = stmt.executeQuery()) {
 
             while (rs.next()) {
-                movies.add(new movie(
+                movies.add(new Movie(
                         rs.getInt("id"),
                         rs.getString("title"),
                         rs.getString("genre"),
@@ -52,7 +51,7 @@ public class movieService {
         }
 
         StringBuilder sb = new StringBuilder("Культовая база:\n\n");
-        for (movie m : movies) {
+        for (Movie m : movies) {
             sb.append("• ").append(m.getTitle())
                     .append(" (").append(m.getGenre()).append(")\n");
         }
@@ -71,7 +70,7 @@ public class movieService {
 
         Map<Integer, String> genres = new LinkedHashMap<>();
 
-        try (Connection conn = db_connection.getConnection();
+        try (Connection conn = DB_connection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql);
              ResultSet rs = stmt.executeQuery()) {
 
@@ -89,7 +88,7 @@ public class movieService {
     public boolean isBaseEmpty() {
         String sql = "SELECT COUNT(*) FROM movies WHERE source = 'API'";
 
-        try (Connection conn = db_connection.getConnection();
+        try (Connection conn = DB_connection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql);
              ResultSet rs = stmt.executeQuery()) {
 
@@ -108,7 +107,7 @@ public class movieService {
         WHERE setting_key = 'popular_movies_loaded'
         """;
 
-        try (Connection conn = db_connection.getConnection();
+        try (Connection conn = DB_connection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql);
              ResultSet rs = stmt.executeQuery()) {
 
@@ -126,7 +125,7 @@ public class movieService {
         VALUES ('popular_movies_loaded', 'true')
         """;
 
-        try (Connection conn = db_connection.getConnection();
+        try (Connection conn = DB_connection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.executeUpdate();
@@ -152,7 +151,7 @@ public class movieService {
 
         StringBuilder sb = new StringBuilder("🏆 ТОП-10 ФИЛЬМОВ\n\n");
 
-        try (Connection conn = db_connection.getConnection();
+        try (Connection conn = DB_connection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setInt(1, genreId);
@@ -194,7 +193,7 @@ public class movieService {
         LIMIT 1
         """;
 
-        try (Connection conn = db_connection.getConnection();
+        try (Connection conn = DB_connection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setInt(1, genreId);
@@ -218,7 +217,7 @@ public class movieService {
         try {
 
             String sql3 = "INSERT OR IGNORE INTO user_movies (tg_id, movie_id) VALUES (?, ?)";
-            try (Connection conn = db_connection.getConnection();
+            try (Connection conn = DB_connection.getConnection();
                  PreparedStatement stmt = conn.prepareStatement(sql3)) {
                 stmt.setLong(1, userId);
                 stmt.setInt(2, movieId);
@@ -258,7 +257,7 @@ public class movieService {
             WHERE api_provider = 'OMDB' AND external_id = ?
             """;
 
-        try (Connection conn = db_connection.getConnection()) {
+        try (Connection conn = DB_connection.getConnection()) {
 
             conn.setAutoCommit(false);
 

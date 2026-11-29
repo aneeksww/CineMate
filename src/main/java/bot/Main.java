@@ -1,6 +1,6 @@
 package bot;
 
-import database.db_connection;
+import database.DB_connection;
 import org.telegram.telegrambots.longpolling.TelegramBotsLongPollingApplication;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 
@@ -11,9 +11,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import service.MovieDatabaseInitializer;
-import service.movieService;
-import service.collectionService;
-import service.reviewService;
+import service.MovieService;
+import service.CollectionService;
+import service.ReviewService;
 
 public class Main {
 
@@ -21,19 +21,19 @@ public class Main {
 
     public static void main(String[] args) throws TelegramApiException, SQLException {
 
-        db_connection.initializeDatabase();
+        DB_connection.initializeDatabase();
         log.info("db started");
 
-        try (Connection connection = db_connection.getConnection()) {
+        try (Connection connection = DB_connection.getConnection()) {
             log.info("db connection successful");
         } catch (SQLException e) {
             log.error("db not started", e);
             return;
         }
 
-        movieService movieService = new movieService();
-        collectionService collectionService = new collectionService();
-        reviewService reviewService = new reviewService();
+        MovieService movieService = new MovieService();
+        CollectionService collectionService = new CollectionService();
+        ReviewService reviewService = new ReviewService();
 
         MovieDatabaseInitializer initializer =
                 new MovieDatabaseInitializer(movieService);

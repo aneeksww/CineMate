@@ -20,10 +20,10 @@ import java.util.List;
 import java.util.Map;
 
 import data.UserData;
-import model.movie;
-import service.collectionService;
-import service.movieService;
-import service.reviewService;
+import model.Movie;
+import service.CollectionService;
+import service.MovieService;
+import service.ReviewService;
 
 import model.ApiMovie;
 
@@ -31,9 +31,9 @@ public class CineMateBot implements LongPollingUpdateConsumer {
 
     private final TelegramClient telegramClient;
     private final UserData UserData;
-    private final movieService movieService;
-    private final collectionService collectionService;
-    private final reviewService reviewService;
+    private final MovieService movieService;
+    private final CollectionService collectionService;
+    private final ReviewService reviewService;
 
     // FSM
     private final Map<Long, String> userStates = new HashMap<>();
@@ -43,9 +43,9 @@ public class CineMateBot implements LongPollingUpdateConsumer {
     private final Map<Long, ApiMovie> tempApiMovies = new HashMap<>();
 
     public CineMateBot(String token,
-                       movieService movieService,
-                       collectionService collectionService,
-                       reviewService reviewService) {
+                       MovieService movieService,
+                       CollectionService collectionService,
+                       ReviewService reviewService) {
         telegramClient = new OkHttpTelegramClient(token);
         UserData = new UserData();
         this.movieService = movieService;
@@ -129,7 +129,7 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                         sendPhoto(ChatID, "images/my_reviews.jpg", text, kb);
                     }
                     case "write_review" -> {
-                        List<movie> movies = reviewService.getUserMoviesForReview(userIdLong);
+                        List<Movie> movies = reviewService.getUserMoviesForReview(userIdLong);
                         if (movies.isEmpty()) {
                             sendPhoto(ChatID, "images/my_reviews.jpg", "У тебя нет фильмов в подборке, нечего оценивать.", backKeyboard());
                         } else {
@@ -138,7 +138,7 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                         }
                     }
                     case "delete_movie_menu" -> {
-                        List<movie> userMovies = collectionService.getUserMoviesList(userIdLong);
+                        List<Movie> userMovies = collectionService.getUserMoviesList(userIdLong);
                         if (userMovies.isEmpty()) {
                             sendPhoto(ChatID, "images/my_movies.jpg", "Твоя подборка пуста, нечего удалять.", backKeyboard());
                         } else {
@@ -393,18 +393,18 @@ public class CineMateBot implements LongPollingUpdateConsumer {
     }
 
     private InlineKeyboardMarkup deleteMovieKeyboard(long userId) {
-        List<movie> movies = collectionService.getUserMoviesList(userId);
+        List<Movie> movies = collectionService.getUserMoviesList(userId);
         InlineKeyboardMarkup.InlineKeyboardMarkupBuilder builder = InlineKeyboardMarkup.builder();
-        for (movie m : movies) {
+        for (Movie m : movies) {
             builder.keyboardRow(new InlineKeyboardRow(InlineKeyboardButton.builder().text("❌ " + m.getTitle()).callbackData("delete_" + m.getId()).build()));
         }
         builder.keyboardRow(new InlineKeyboardRow(InlineKeyboardButton.builder().text("⬅ Назад").callbackData("cancel_delete").build()));
         return builder.build();
     }
 
-    private InlineKeyboardMarkup reviewMovieKeyboard(List<movie> movies) {
+    private InlineKeyboardMarkup reviewMovieKeyboard(List<Movie> movies) {
         InlineKeyboardMarkup.InlineKeyboardMarkupBuilder builder = InlineKeyboardMarkup.builder();
-        for (movie m : movies) {
+        for (Movie m : movies) {
             builder.keyboardRow(new InlineKeyboardRow(InlineKeyboardButton.builder().text("🎬 " + m.getTitle()).callbackData("revmovie_" + m.getId()).build()));
         }
         builder.keyboardRow(new InlineKeyboardRow(InlineKeyboardButton.builder().text("⬅ Назад").callbackData("cancel_review").build()));

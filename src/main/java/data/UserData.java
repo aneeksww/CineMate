@@ -1,6 +1,6 @@
 package data;
 
-import database.db_connection;
+import database.DB_connection;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -17,7 +17,7 @@ public class UserData {
                                 ON CONFLICT(tg_id)
                                 DO UPDATE SET username = excluded.username
                                 """;
-        try (Connection connection = db_connection.getConnection();
+        try (Connection connection = DB_connection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setLong(1, tgID);
