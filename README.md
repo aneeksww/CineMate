@@ -106,7 +106,7 @@ API предоставляет информацию о фильмах, вклю�
 ### 1. Клонирование репозитория
 
 ```bash
-git clone <repository-url>
+git clone <https://github.com/aneeksww/CineMate.git>
 ```
 
 Перейдите в директорию проекта:
