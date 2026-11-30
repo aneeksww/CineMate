@@ -43,17 +43,17 @@ Telegram-бот для управления личной коллекцией ф
 
 Основной поток взаимодействия:
 
-`CineMateBot → movieService → ExternalMovieApi / db_connection`
+`CineMateBot → MovieService → ExternalMovieApi / DB_connection`
 
 ### Основные компоненты
 
 - **Main** — точка входа в приложение, запуск бота и инициализация необходимых компонентов.
 - **CineMateBot** — обработка сообщений и callback-запросов пользователя, взаимодействие с Telegram API и отображение интерфейса бота.
-- **movieService** — бизнес-логика приложения: добавление, поиск, удаление и выборка фильмов, работа с оценками и отзывами.
+- **MovieService** — бизнес-логика приложения: добавление, поиск, удаление и выборка фильмов, работа с оценками и отзывами.
 - **ExternalMovieApi** — взаимодействие с внешним API OMDb и получение информации о фильмах.
 - **ApiMovie** — модель данных, получаемых из внешнего API.
-- **movie** — модель фильма, используемая внутри приложения.
-- **db_connection** — подключение к SQLite и инициализация базы данных.
+- **Movie** — модель фильма, используемая внутри приложения.
+- **DB_connection** — подключение к SQLite и инициализация базы данных.
 
 ## База данных
 
@@ -169,12 +169,12 @@ src/
     │   ├── api/
     │   │   └── ExternalMovieApi.java
     │   ├── database/
-    │   │   └── db_connection.java
+    │   │   └── DB_connection.java
     │   ├── model/
-    │   │   ├── movie.java
+    │   │   ├── Movie.java
     │   │   └── ApiMovie.java
     │   ├── service/
-    │   │   └── movieService.java
+    │   │   └── MovieService.java
     │   ├── ...
     │   └── Main.java
     └── resources/
