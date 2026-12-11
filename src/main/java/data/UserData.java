@@ -1,6 +1,6 @@
 package data;
 
-import database.db_connection;
+import database.DB_connection;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -10,12 +10,13 @@ public class UserData {
 
     public void SaveUser (long tgID, String username) throws SQLException {
 
-        System.out.println("saving: " + tgID + " / " + username);
         String sql = """
-                INSERT OR IGNORE INTO users (tg_id, username)
-                VALUES(?, ?)
-                """;
-        try (Connection connection = db_connection.getConnection();
+                INSERT INTO users (tg_id, username)
+                                VALUES (?, ?)
+                                ON CONFLICT(tg_id)
+                                DO UPDATE SET username = excluded.username
+                                """;
+        try (Connection connection = DB_connection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setLong(1, tgID);
@@ -25,7 +26,6 @@ public class UserData {
 
             System.out.println("rows changed: " + rows);
 
-            statement.execute();
         }
     }
 }

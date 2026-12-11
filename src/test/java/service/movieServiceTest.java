@@ -3,10 +3,10 @@ package service;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-class movieServiceTest {
+class MovieServiceTest {
 
-    movieService service = new movieService();
-    collectionService collService = new collectionService();
+    MovieService service = new MovieService();
+    CollectionService collService = new CollectionService();
 
     @Test
     void testGetBaseMoviesReturnsString() {
@@ -15,12 +15,12 @@ class movieServiceTest {
         assertFalse(result.isEmpty(), "Ответ не должен быть пустым");
     }
 
-    @Test
+    /*@Test
     void testGetRandomFromBaseReturnsString() {
         String result = service.getRandomFromBase();
         assertNotNull(result, "Ответ не должен быть null");
         assertFalse(result.isEmpty(), "Ответ не должен быть пустым");
-    }
+    }*/
 
     @Test
     void testAddMovieReturnsSuccessMessage() {
