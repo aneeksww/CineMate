@@ -1,6 +1,6 @@
 package service;
 
-import database.DB_connection;
+import database.DbConnection;
 import model.Movie;
 
 import java.sql.*;
@@ -8,7 +8,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 public class CollectionService {
+
+    private static final Logger logger =
+            LoggerFactory.getLogger(CollectionService.class);
 
     //список фильмов пользователя
     public String getUserMovies(long userId) {
@@ -21,7 +27,7 @@ public class CollectionService {
                 "WHERE um.tg_id = ?";
         List<Movie> movies = new ArrayList<>();
 
-        try (Connection connection = DB_connection.getConnection();
+        try (Connection connection = DbConnection.getConnection();
              PreparedStatement stmt = connection.prepareStatement(sql)) {
 
             stmt.setLong(1, userId);
@@ -36,8 +42,8 @@ public class CollectionService {
                 ));
             }
         } catch (SQLException e) {
-            e.printStackTrace();
-            return "Ошибка при получении подборки.";
+            logger.error("Ошибка при получении подборки", e);
+            return "Подборка не найдена";
         }
 
         if (movies.isEmpty()) {
@@ -63,7 +69,7 @@ public class CollectionService {
                 "WHERE um.tg_id = ?";
         List<Movie> movies = new ArrayList<>();
 
-        try (Connection connection = DB_connection.getConnection();
+        try (Connection connection = DbConnection.getConnection();
              PreparedStatement stmt = connection.prepareStatement(sql)) {
 
             stmt.setLong(1, userId);
@@ -78,8 +84,8 @@ public class CollectionService {
                 ));
             }
         } catch (SQLException e) {
-            e.printStackTrace();
-            return "Ошибка при выборе случайного фильма.";
+            logger.error("Ошибка при выборе случайного фильма", e);
+            return "Случайный фильм не найден";
         }
 
         if (movies.isEmpty()) {
@@ -93,7 +99,7 @@ public class CollectionService {
     // удаление фильма из подборки
     public String deleteFromUserCollection(long userId, int movieId) {
         String sql = "DELETE FROM user_movies WHERE tg_id = ? AND movie_id = ?";
-        try (Connection connection = DB_connection.getConnection();
+        try (Connection connection = DbConnection.getConnection();
              PreparedStatement stmt = connection.prepareStatement(sql)) {
             stmt.setLong(1, userId);
             stmt.setInt(2, movieId);
@@ -104,8 +110,8 @@ public class CollectionService {
                 return "Фильм не найден в подборке.";
             }
         } catch (SQLException e) {
-            e.printStackTrace();
-            return "Ошибка при удалении фильма.";
+            logger.error("Ошибка при удалении фильма", e);
+            return "Фильм не удален";
         }
     }
 
@@ -120,7 +126,7 @@ public class CollectionService {
                 "WHERE um.tg_id = ?";
         List<Movie> movies = new ArrayList<>();
 
-        try (Connection connection = DB_connection.getConnection();
+        try (Connection connection = DbConnection.getConnection();
              PreparedStatement stmt = connection.prepareStatement(sql)) {
             stmt.setLong(1, userId);
             ResultSet rs = stmt.executeQuery();
@@ -133,7 +139,7 @@ public class CollectionService {
                 ));
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            logger.error("Ошибка при получении списка фильмов", e);
         }
         return movies;
     }

@@ -27,10 +27,13 @@ import service.ReviewService;
 
 import model.ApiMovie;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 public class CineMateBot implements LongPollingUpdateConsumer {
 
     private final TelegramClient telegramClient;
-    private final UserData UserData;
+    private final UserData userData;
     private final MovieService movieService;
     private final CollectionService collectionService;
     private final ReviewService reviewService;
@@ -42,12 +45,15 @@ public class CineMateBot implements LongPollingUpdateConsumer {
     private final Map<Long, Integer> tempRatings = new HashMap<>();
     private final Map<Long, ApiMovie> tempApiMovies = new HashMap<>();
 
+    private static final Logger logger =
+            LoggerFactory.getLogger(CineMateBot.class);
+
     public CineMateBot(String token,
                        MovieService movieService,
                        CollectionService collectionService,
                        ReviewService reviewService) {
         telegramClient = new OkHttpTelegramClient(token);
-        UserData = new UserData();
+        userData = new UserData();
         this.movieService = movieService;
         this.collectionService = collectionService;
         this.reviewService = reviewService;
@@ -59,18 +65,18 @@ public class CineMateBot implements LongPollingUpdateConsumer {
 
             if (update.hasCallbackQuery()) {
                 String data = update.getCallbackQuery().getData();
-                long ChatID = update.getCallbackQuery().getMessage().getChatId();
+                long chatId = update.getCallbackQuery().getMessage().getChatId();
                 int messageId = update.getCallbackQuery().getMessage().getMessageId();
                 long userIdLong = update.getCallbackQuery().getFrom().getId();
 
 
-                deleteMessage(ChatID, messageId);
+                deleteMessage(chatId, messageId);
 
                 // кнопка главного меню
                 if (data.equals("main_menu")) {
                     userStates.remove(userIdLong);
                     tempTitles.remove(userIdLong);
-                    sendPhoto(ChatID, "images/welcome.jpg", "🏠 <b>Главное меню</b>\n\nКуда отправимся?", mainMenu());
+                    sendPhoto(chatId, "images/welcome.jpg", "🏠 <b>Главное меню</b>\n\nКуда отправимся?", mainMenu());
                     continue;
                 }
 
@@ -78,7 +84,7 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                 switch (data) {
                     case "add_movie" -> {
                         userStates.put(userIdLong, "AWAITING_TITLE");
-                        sendPhoto(ChatID, "images/add_movie.jpg", "📝 <b>Введите название фильма:</b>\n<i>(или /start для отмены)</i>", backKeyboard());
+                        sendPhoto(chatId, "images/add_movie.jpg", "📝 <b>Введите название фильма:</b>\n<i>(или /start для отмены)</i>", backKeyboard());
                     }
                     case "my_movies" -> {
                         String text = collectionService.getUserMovies(userIdLong);
@@ -86,17 +92,17 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                                 .keyboardRow(new InlineKeyboardRow(InlineKeyboardButton.builder().text("🗑 Удалить фильм").callbackData("delete_movie_menu").build()))
                                 .keyboardRow(new InlineKeyboardRow(InlineKeyboardButton.builder().text("⬅ Главное меню").callbackData("main_menu").build()))
                                 .build();
-                        sendPhoto(ChatID, "images/my_movies.jpg", text, kb);
+                        sendPhoto(chatId, "images/my_movies.jpg", text, kb);
                     }
-                    case "random_mine" -> sendPhoto(ChatID, "images/random_mine.jpg", collectionService.getRandomFromUser(userIdLong), backKeyboard());
+                    case "random_mine" -> sendPhoto(chatId, "images/random_mine.jpg", collectionService.getRandomFromUser(userIdLong), backKeyboard());
                     case "local_movies" -> {
                         Map<Integer, String> genres = movieService.getGenres();
 
                         if (genres.isEmpty()) {
-                            sendPhoto(ChatID, "images/base_movies.jpg",
+                            sendPhoto(chatId, "images/base_movies.jpg",
                                     "В базе пока нет жанров.", backKeyboard());
                         } else {
-                            sendPhoto(ChatID, "images/base_movies.jpg",
+                            sendPhoto(chatId, "images/base_movies.jpg",
                                     "🎬 <b>Выбери жанр:</b>", genreKeyboard(genres));
                         }
                     }
@@ -104,10 +110,10 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                         Map<Integer, String> genres = movieService.getGenres();
 
                         if (genres.isEmpty()) {
-                            sendPhoto(ChatID, "images/random_base.jpg",
+                            sendPhoto(chatId, "images/random_base.jpg",
                                     "В базе пока нет фильмов.", backKeyboard());
                         } else {
-                            sendPhoto(ChatID, "images/random_base.jpg",
+                            sendPhoto(chatId, "images/random_base.jpg",
                                     "🎲 <b>Выбери жанр для случайного фильма:</b>",
                                     genreKeyboardForRandom(genres));
                         }
@@ -116,7 +122,7 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                     case "cancel_add", "cancel_delete", "cancel_review" -> {
                         userStates.remove(userIdLong);
                         tempTitles.remove(userIdLong);
-                        sendPhoto(ChatID, "images/welcome.jpg", "🚫 Действие отменено.", mainMenu());
+                        sendPhoto(chatId, "images/welcome.jpg", "🚫 Действие отменено.", mainMenu());
                     }
 
                     // отзывы(хз кому оно надо,аня сказала)
@@ -126,24 +132,24 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                                 .keyboardRow(new InlineKeyboardRow(InlineKeyboardButton.builder().text("➕ Написать отзыв").callbackData("write_review").build()))
                                 .keyboardRow(new InlineKeyboardRow(InlineKeyboardButton.builder().text("⬅ Главное меню").callbackData("main_menu").build()))
                                 .build();
-                        sendPhoto(ChatID, "images/my_reviews.jpg", text, kb);
+                        sendPhoto(chatId, "images/my_reviews.jpg", text, kb);
                     }
                     case "write_review" -> {
                         List<Movie> movies = reviewService.getUserMoviesForReview(userIdLong);
                         if (movies.isEmpty()) {
-                            sendPhoto(ChatID, "images/my_reviews.jpg", "У тебя нет фильмов в подборке, нечего оценивать.", backKeyboard());
+                            sendPhoto(chatId, "images/my_reviews.jpg", "У тебя нет фильмов в подборке, нечего оценивать.", backKeyboard());
                         } else {
                             userStates.put(userIdLong, "AWAITING_REVIEW_MOVIE");
-                            sendPhoto(ChatID, "images/my_reviews.jpg", "🎬 Выберите фильм для отзыва:", reviewMovieKeyboard(movies));
+                            sendPhoto(chatId, "images/my_reviews.jpg", "🎬 Выберите фильм для отзыва:", reviewMovieKeyboard(movies));
                         }
                     }
                     case "delete_movie_menu" -> {
                         List<Movie> userMovies = collectionService.getUserMoviesList(userIdLong);
                         if (userMovies.isEmpty()) {
-                            sendPhoto(ChatID, "images/my_movies.jpg", "Твоя подборка пуста, нечего удалять.", backKeyboard());
+                            sendPhoto(chatId, "images/my_movies.jpg", "Твоя подборка пуста, нечего удалять.", backKeyboard());
                         } else {
                             userStates.put(userIdLong, "AWAITING_DELETE");
-                            sendPhoto(ChatID, "images/my_movies.jpg", "🗑 <b>Выберите фильм, который хотите удалить:</b>", deleteMovieKeyboard(userIdLong));
+                            sendPhoto(chatId, "images/my_movies.jpg", "🗑 <b>Выберите фильм, который хотите удалить:</b>", deleteMovieKeyboard(userIdLong));
                         }
                     }
 
@@ -157,24 +163,24 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                                     String result = movieService.addMovie(userIdLong, "Тестовый фильм", movieId);
                                     userStates.remove(userIdLong);
                                     tempApiMovies.remove(userIdLong);
-                                    sendPhoto(ChatID, "images/welcome.jpg", result, mainMenu());
+                                    sendPhoto(chatId, "images/welcome.jpg", result, mainMenu());
                                 } else {
-                                    sendMsg(ChatID, "Не удалось сохранить фильм. Попробуй ещё раз.", backKeyboard());
+                                    sendMsg(chatId, "Не удалось сохранить фильм. Попробуй ещё раз.", backKeyboard());
                                 }
                             }
                         } else if (data.startsWith("revmovie_")) {
                             int movieId = Integer.parseInt(data.substring("revmovie_".length()));
                             tempMovieIds.put(userIdLong, movieId);
                             userStates.put(userIdLong, "AWAITING_REVIEW_RATING");
-                            sendPhoto(ChatID, "images/my_reviews.jpg", "⭐ Поставьте оценку фильму от 1 до 10:", ratingKeyboard());
+                            sendPhoto(chatId, "images/my_reviews.jpg", "⭐ Поставьте оценку фильму от 1 до 10:", ratingKeyboard());
                         } else if (data.startsWith("rating_")) {
                             int rating = Integer.parseInt(data.substring("rating_".length()));
                             tempRatings.put(userIdLong, rating);
                             userStates.put(userIdLong, "AWAITING_REVIEW_COMMENT");
-                            sendMsg(ChatID, "✍️ Напишите ваш комментарий к фильму:", backKeyboard());
+                            sendMsg(chatId, "✍️ Напишите ваш комментарий к фильму:", backKeyboard());
                         } else if (data.startsWith("delete_")) {
                             int movieId = Integer.parseInt(data.substring("delete_".length()));
-                            sendPhoto(ChatID, "images/my_movies.jpg", collectionService.deleteFromUserCollection(userIdLong, movieId), backKeyboard());
+                            sendPhoto(chatId, "images/my_movies.jpg", collectionService.deleteFromUserCollection(userIdLong, movieId), backKeyboard());
                         }
                         else if (data.startsWith("genre_")) {
                             int genreId = Integer.parseInt(
@@ -183,7 +189,7 @@ public class CineMateBot implements LongPollingUpdateConsumer {
 
                             String result = movieService.getTopMoviesByGenre(genreId);
 
-                            sendPhoto(ChatID, "images/base_movies.jpg",
+                            sendPhoto(chatId, "images/base_movies.jpg",
                                     result, backKeyboard());
                         }
                         else if (data.startsWith("random_genre_")) {
@@ -193,7 +199,7 @@ public class CineMateBot implements LongPollingUpdateConsumer {
 
                             String result = movieService.getRandomFromBase(genreId);
 
-                            sendPhoto(ChatID, "images/random_base.jpg",
+                            sendPhoto(chatId, "images/random_base.jpg",
                                     result, backKeyboard());
                         }
                     }
@@ -271,7 +277,7 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                             "искать случайные картины и оставлять отзывы.\n\n" +
                             "👇 <i>Выбирай действие в меню ниже:</i>";
                     sendPhoto(chatId, "images/welcome.jpg", helloText, mainMenu());
-                    try { UserData.SaveUser(userIdLong, update.getMessage().getFrom().getUserName()); } catch (SQLException e) { e.printStackTrace(); }
+                    try { userData.SaveUser(userIdLong, update.getMessage().getFrom().getUserName()); } catch (SQLException e) { logger.error("Ошибка при взаимодействии с ботом", e); }
                 }
             }
         }
@@ -279,7 +285,7 @@ public class CineMateBot implements LongPollingUpdateConsumer {
 
     private void sendMsg(long chatId, String text, InlineKeyboardMarkup markup) {
         SendMessage msg = SendMessage.builder().chatId(chatId).text(text).parseMode("HTML").replyMarkup(markup).build();
-        try { telegramClient.execute(msg); } catch (TelegramApiException e) { e.printStackTrace(); }
+        try { telegramClient.execute(msg); } catch (TelegramApiException e) { logger.error("Ошибка при отправке сообщения", e); }
     }
 
     private void sendPhoto(long chatId, String imagePath, String caption, InlineKeyboardMarkup markup) {
@@ -287,7 +293,7 @@ public class CineMateBot implements LongPollingUpdateConsumer {
         if (is == null) { sendMsg(chatId, caption, markup); return; }
         InputFile photo = new InputFile(is, imagePath);
         SendPhoto msg = SendPhoto.builder().chatId(chatId).photo(photo).caption(caption).parseMode("HTML").replyMarkup(markup).build();
-        try { telegramClient.execute(msg); } catch (TelegramApiException e) { e.printStackTrace(); }
+        try { telegramClient.execute(msg); } catch (TelegramApiException e) { logger.error("Ошибка при отправке фотографии", e); }
     }
 
     private void deleteMessage(long chatId, int messageId) {

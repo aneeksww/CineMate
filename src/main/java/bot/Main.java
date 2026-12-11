@@ -1,6 +1,6 @@
 package bot;
 
-import database.DB_connection;
+import database.DbConnection;
 import org.telegram.telegrambots.longpolling.TelegramBotsLongPollingApplication;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 
@@ -38,10 +38,10 @@ public class Main {
             );
         }
 
-        DB_connection.initializeDatabase();
+        DbConnection.initializeDatabase();
         log.info("db started");
 
-        try (Connection connection = DB_connection.getConnection()) {
+        try (Connection connection = DbConnection.getConnection()) {
             log.info("db connection successful");
         } catch (SQLException e) {
             log.error("db not started", e);
@@ -67,7 +67,5 @@ public class Main {
         botsApplication.registerBot(botToken, bot);
 
         log.info("bot started");
-
-        System.out.println(movieService.getTopMoviesByGenre(4));
     }
 }
