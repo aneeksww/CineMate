@@ -15,9 +15,9 @@ import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKe
 
 import java.io.InputStream;
 import java.sql.SQLException;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import data.UserData;
 import model.Movie;
@@ -39,12 +39,11 @@ public class CineMateBot implements LongPollingUpdateConsumer {
     private final ReviewService reviewService;
 
     // FSM
-    private final Map<Long, String> userStates = new HashMap<>();
-    private final Map<Long, String> tempTitles = new HashMap<>();
-    private final Map<Long, Integer> tempMovieIds = new HashMap<>();
-    private final Map<Long, Integer> tempRatings = new HashMap<>();
-    private final Map<Long, ApiMovie> tempApiMovies = new HashMap<>();
-
+    private final Map<Long, String> userStates = new ConcurrentHashMap<>();
+    private final Map<Long, String> tempTitles = new ConcurrentHashMap<>();
+    private final Map<Long, Integer> tempMovieIds = new ConcurrentHashMap<>();
+    private final Map<Long, Integer> tempRatings = new ConcurrentHashMap<>();
+    private final Map<Long, ApiMovie> tempApiMovies = new ConcurrentHashMap<>();
     private static final Logger logger =
             LoggerFactory.getLogger(CineMateBot.class);
 
