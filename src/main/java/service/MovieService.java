@@ -1,6 +1,6 @@
 package service;
 
-import database.DB_connection;
+import database.DbConnection;
 import model.Movie;
 
 import java.sql.*;
@@ -12,6 +12,9 @@ import java.util.LinkedHashMap;
 import api.ExternalMovieApi;
 import model.ApiMovie;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 
 public class MovieService {
 
@@ -19,6 +22,9 @@ public class MovieService {
         return "Введите название фильма:";
     }
     private final ExternalMovieApi externalMovieApi = new ExternalMovieApi();
+
+    private static final Logger logger =
+            LoggerFactory.getLogger(MovieService.class);
 
     public String getBaseMovies() {
         String sql = "SELECT m.id, m.title, " +
@@ -29,7 +35,7 @@ public class MovieService {
                 "WHERE m.source = 'API'";
         List<Movie> movies = new ArrayList<>();
 
-        try (Connection connection = DB_connection.getConnection();
+        try (Connection connection = DbConnection.getConnection();
              PreparedStatement stmt = connection.prepareStatement(sql);
              ResultSet rs = stmt.executeQuery()) {
 
@@ -42,8 +48,7 @@ public class MovieService {
                 ));
             }
         } catch (SQLException e) {
-            e.printStackTrace();
-            return "Ошибка при получении базы фильмов.";
+            logger.error("Ошибка при получении базы фильмов.", e);
         }
 
         if (movies.isEmpty()) {
@@ -70,7 +75,7 @@ public class MovieService {
 
         Map<Integer, String> genres = new LinkedHashMap<>();
 
-        try (Connection conn = DB_connection.getConnection();
+        try (Connection conn = DbConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql);
              ResultSet rs = stmt.executeQuery()) {
 
@@ -79,7 +84,7 @@ public class MovieService {
             }
 
         } catch (SQLException e) {
-            e.printStackTrace();
+            logger.error("Ошибка при импорте жанров", e);
         }
 
         return genres;
@@ -88,14 +93,14 @@ public class MovieService {
     public boolean isBaseEmpty() {
         String sql = "SELECT COUNT(*) FROM movies WHERE source = 'API'";
 
-        try (Connection conn = DB_connection.getConnection();
+        try (Connection conn = DbConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql);
              ResultSet rs = stmt.executeQuery()) {
 
             return rs.next() && rs.getInt(1) == 0;
 
         } catch (SQLException e) {
-            e.printStackTrace();
+            logger.error("Ошибка при наполнении базы фильмов", e);
             return false;
         }
     }
@@ -107,14 +112,14 @@ public class MovieService {
         WHERE setting_key = 'popular_movies_loaded'
         """;
 
-        try (Connection conn = DB_connection.getConnection();
+        try (Connection conn = DbConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql);
              ResultSet rs = stmt.executeQuery()) {
 
             return rs.next() && "true".equals(rs.getString("setting_value"));
 
         } catch (SQLException e) {
-            e.printStackTrace();
+            logger.error("Ошибка при сохранении базы фильмов", e);
             return false;
         }
     }
@@ -125,13 +130,13 @@ public class MovieService {
         VALUES ('popular_movies_loaded', 'true')
         """;
 
-        try (Connection conn = DB_connection.getConnection();
+        try (Connection conn = DbConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.executeUpdate();
 
         } catch (SQLException e) {
-            e.printStackTrace();
+            logger.error("Ошибка при сохранении базы фильмов", e);
         }
     }
 
@@ -151,7 +156,7 @@ public class MovieService {
 
         StringBuilder sb = new StringBuilder("🏆 ТОП-10 ФИЛЬМОВ\n\n");
 
-        try (Connection conn = DB_connection.getConnection();
+        try (Connection conn = DbConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setInt(1, genreId);
@@ -175,8 +180,7 @@ public class MovieService {
             }
 
         } catch (SQLException e) {
-            e.printStackTrace();
-            return "Ошибка при получении топа фильмов.";
+            logger.error("Ошибка при получении топа фильмов", e);
         }
 
         return sb.toString();
@@ -193,7 +197,7 @@ public class MovieService {
         LIMIT 1
         """;
 
-        try (Connection conn = DB_connection.getConnection();
+        try (Connection conn = DbConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setInt(1, genreId);
@@ -207,9 +211,8 @@ public class MovieService {
             }
 
         } catch (SQLException e) {
-            e.printStackTrace();
+            logger.error("Ошибка при получении фильма", e);
         }
-
         return "В этом жанре пока нет фильмов.";
     }
 
@@ -217,7 +220,7 @@ public class MovieService {
         try {
 
             String sql3 = "INSERT OR IGNORE INTO user_movies (tg_id, movie_id) VALUES (?, ?)";
-            try (Connection conn = DB_connection.getConnection();
+            try (Connection conn = DbConnection.getConnection();
                  PreparedStatement stmt = conn.prepareStatement(sql3)) {
                 stmt.setLong(1, userId);
                 stmt.setInt(2, movieId);
@@ -227,16 +230,16 @@ public class MovieService {
             return "✅ Фильм добавлен в твою подборку!";
 
         } catch (SQLException e) {
-            e.printStackTrace();
-            return "Ошибка при добавлении фильма!";
+            logger.error("Ошибка при добавлении фильма!", e);
         }
+        return "Не удалось добавить фильм в коллекцию.";
     }
 
     public ApiMovie findMovieByTitle(String title) {
         try {
             return externalMovieApi.searchMovie(title);
         } catch (Exception e) {
-            e.printStackTrace();
+            logger.error("Ошибка при поиске фильма!", e);
             return null;
         }
     }
@@ -257,7 +260,7 @@ public class MovieService {
             WHERE api_provider = 'OMDB' AND external_id = ?
             """;
 
-        try (Connection conn = DB_connection.getConnection()) {
+        try (Connection conn = DbConnection.getConnection()) {
 
             conn.setAutoCommit(false);
 
@@ -299,7 +302,7 @@ public class MovieService {
             }
 
         } catch (SQLException e) {
-            e.printStackTrace();
+            logger.error("Ошибка при сохранении фильма!", e);
             return -1;
         }
     }

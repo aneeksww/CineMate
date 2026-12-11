@@ -3,10 +3,15 @@ package service;
 import java.util.List;
 import model.ApiMovie;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class MovieDatabaseInitializer {
 
     private final MovieService movieService;
+
+    private static final Logger logger =
+            LoggerFactory.getLogger(MovieDatabaseInitializer.class);
 
     public MovieDatabaseInitializer(MovieService movieService) {
         this.movieService = movieService;
@@ -15,7 +20,7 @@ public class MovieDatabaseInitializer {
     public void fillDatabase() {
 
         if (movieService.isPopularMoviesImportCompleted()) {
-            System.out.println("База фильмов уже заполнена. Импорт пропущен.");
+            logger.info("База фильмов уже заполнена. Импорт пропущен.");
             return;
         }
 
@@ -24,12 +29,12 @@ public class MovieDatabaseInitializer {
 
         for (String title : popularMovies) {
 
-            System.out.println("Ищу фильм: " + title);
+            logger.info("Ищу фильм: " + title);
 
             ApiMovie apiMovie = movieService.findMovieByTitle(title);
 
             if (apiMovie == null) {
-                System.out.println("Не найден: " + title);
+                logger.info("Не найден: " + title);
                 notFound++;
                 continue;
             }
@@ -38,18 +43,18 @@ public class MovieDatabaseInitializer {
 
             if (movieId != -1) {
                 saved++;
-                System.out.println("Сохранён: " + title);
+                logger.info("Сохранён: " + title);
             } else {
                 notFound++;
-                System.out.println("Ошибка сохранения: " + title);
+                logger.error("Ошибка сохранения: " + title);
             }
         }
 
         movieService.markPopularMoviesImportCompleted();
 
-        System.out.println("\nЗагрузка завершена!");
-        System.out.println("Успешно обработано: " + saved);
-        System.out.println("Не найдено или не сохранено: " + notFound);
+        logger.info("\nЗагрузка завершена!");
+        logger.info("Успешно обработано: " + saved);
+        logger.warn("Не найдено или не сохранено: " + notFound);
     }
 
     private final List<String> popularMovies = List.of(
