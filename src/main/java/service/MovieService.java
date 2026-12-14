@@ -1,24 +1,57 @@
 package service;
 
+import api.ExternalMovieApi;
 import database.DB_connection;
+import model.ApiMovie;
 import model.Movie;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.sql.*;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.LinkedHashMap;
-
-import api.ExternalMovieApi;
-import model.ApiMovie;
-
 
 public class MovieService {
+
+    private static final Logger log = LoggerFactory.getLogger(MovieService.class);
+
+    private final DB_connection dbConnection;
+    private final ExternalMovieApi externalMovieApi;
+    private final Map<String, String> genreMapping;
+
+    // Конструктор для внедрения зависимостей (используется в тестах)
+    public MovieService(DB_connection dbConnection, ExternalMovieApi externalMovieApi) {
+        this.dbConnection = dbConnection;
+        this.externalMovieApi = externalMovieApi;
+        this.genreMapping = initializeGenreMapping();
+    }
+
+    // Конструктор по умолчанию (используется в Main.java)
+    public MovieService() {
+        this(new DB_connection(), new ExternalMovieApi());
+    }
+
+    private Map<String, String> initializeGenreMapping() {
+        return Map.ofEntries(
+                Map.entry("Action", "Боевик"), Map.entry("Adventure", "Приключения"),
+                Map.entry("Animation", "Анимация"), Map.entry("Biography", "Биография"),
+                Map.entry("Comedy", "Комедия"), Map.entry("Crime", "Криминал"),
+                Map.entry("Documentary", "Документальный"), Map.entry("Drama", "Драма"),
+                Map.entry("Family", "Семейный"), Map.entry("Fantasy", "Фэнтези"),
+                Map.entry("Film-Noir", "Нуар"), Map.entry("History", "Исторический"),
+                Map.entry("Horror", "Ужасы"), Map.entry("Music", "Музыкальный"),
+                Map.entry("Musical", "Мюзикл"), Map.entry("Mystery", "Детектив"),
+                Map.entry("Romance", "Мелодрама"), Map.entry("Sci-Fi", "Фантастика"),
+                Map.entry("Sport", "Спорт"), Map.entry("Thriller", "Триллер"),
+                Map.entry("War", "Военный"), Map.entry("Western", "Вестерн")
+        );
+    }
 
     public String startAddMovie(long userId) {
         return "Введите название фильма:";
     }
-    private final ExternalMovieApi externalMovieApi = new ExternalMovieApi();
 
     public String getBaseMovies() {
         String sql = "SELECT m.id, m.title, " +
@@ -29,7 +62,7 @@ public class MovieService {
                 "WHERE m.source = 'API'";
         List<Movie> movies = new ArrayList<>();
 
-        try (Connection connection = DB_connection.getConnection();
+        try (Connection connection = dbConnection.getConnection();
              PreparedStatement stmt = connection.prepareStatement(sql);
              ResultSet rs = stmt.executeQuery()) {
 
@@ -42,7 +75,7 @@ public class MovieService {
                 ));
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            log.error("Ошибка при получении базы фильмов", e);
             return "Ошибка при получении базы фильмов.";
         }
 
@@ -70,7 +103,7 @@ public class MovieService {
 
         Map<Integer, String> genres = new LinkedHashMap<>();
 
-        try (Connection conn = DB_connection.getConnection();
+        try (Connection conn = dbConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql);
              ResultSet rs = stmt.executeQuery()) {
 
@@ -79,7 +112,7 @@ public class MovieService {
             }
 
         } catch (SQLException e) {
-            e.printStackTrace();
+            log.error("Ошибка при получении жанров", e);
         }
 
         return genres;
@@ -88,55 +121,45 @@ public class MovieService {
     public boolean isBaseEmpty() {
         String sql = "SELECT COUNT(*) FROM movies WHERE source = 'API'";
 
-        try (Connection conn = DB_connection.getConnection();
+        try (Connection conn = dbConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql);
              ResultSet rs = stmt.executeQuery()) {
 
             return rs.next() && rs.getInt(1) == 0;
 
         } catch (SQLException e) {
-            e.printStackTrace();
+            log.error("Ошибка при проверке пустоты базы", e);
             return false;
         }
     }
 
     public boolean isPopularMoviesImportCompleted() {
-        String sql = """
-        SELECT setting_value
-        FROM app_settings
-        WHERE setting_key = 'popular_movies_loaded'
-        """;
+        String sql = "SELECT setting_value FROM app_settings WHERE setting_key = 'popular_movies_loaded'";
 
-        try (Connection conn = DB_connection.getConnection();
+        try (Connection conn = dbConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql);
              ResultSet rs = stmt.executeQuery()) {
 
             return rs.next() && "true".equals(rs.getString("setting_value"));
 
         } catch (SQLException e) {
-            e.printStackTrace();
+            log.error("Ошибка при проверке статуса импорта", e);
             return false;
         }
     }
 
     public void markPopularMoviesImportCompleted() {
-        String sql = """
-        INSERT OR REPLACE INTO app_settings (setting_key, setting_value)
-        VALUES ('popular_movies_loaded', 'true')
-        """;
+        String sql = "INSERT OR REPLACE INTO app_settings (setting_key, setting_value) VALUES ('popular_movies_loaded', 'true')";
 
-        try (Connection conn = DB_connection.getConnection();
+        try (Connection conn = dbConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
-
             stmt.executeUpdate();
-
         } catch (SQLException e) {
-            e.printStackTrace();
+            log.error("Ошибка при обновлении статуса импорта", e);
         }
     }
 
     public String getTopMoviesByGenre(int genreId) {
-
         String sql = """
         SELECT m.title, m.imdb_rating, g.name AS genre
         FROM movies m
@@ -151,31 +174,25 @@ public class MovieService {
 
         StringBuilder sb = new StringBuilder("🏆 ТОП-10 ФИЛЬМОВ\n\n");
 
-        try (Connection conn = DB_connection.getConnection();
+        try (Connection conn = dbConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setInt(1, genreId);
 
             try (ResultSet rs = stmt.executeQuery()) {
-
                 int position = 1;
-
                 while (rs.next()) {
-                    sb.append(position++)
-                            .append(". ")
-                            .append(rs.getString("title"))
-                            .append(" — ⭐ ")
-                            .append(rs.getDouble("imdb_rating"))
-                            .append("\n");
+                    sb.append(position++).append(". ")
+                            .append(rs.getString("title")).append(" — ⭐ ")
+                            .append(rs.getDouble("imdb_rating")).append("\n");
                 }
-
                 if (position == 1) {
                     return "В этом жанре пока нет фильмов.";
                 }
             }
 
         } catch (SQLException e) {
-            e.printStackTrace();
+            log.error("Ошибка при получении топа фильмов", e);
             return "Ошибка при получении топа фильмов.";
         }
 
@@ -193,7 +210,7 @@ public class MovieService {
         LIMIT 1
         """;
 
-        try (Connection conn = DB_connection.getConnection();
+        try (Connection conn = dbConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setInt(1, genreId);
@@ -207,7 +224,7 @@ public class MovieService {
             }
 
         } catch (SQLException e) {
-            e.printStackTrace();
+            log.error("Ошибка при получении случайного фильма", e);
         }
 
         return "В этом жанре пока нет фильмов.";
@@ -215,19 +232,16 @@ public class MovieService {
 
     public String addMovie(long userId, String title, int movieId) {
         try {
-
             String sql3 = "INSERT OR IGNORE INTO user_movies (tg_id, movie_id) VALUES (?, ?)";
-            try (Connection conn = DB_connection.getConnection();
+            try (Connection conn = dbConnection.getConnection();
                  PreparedStatement stmt = conn.prepareStatement(sql3)) {
                 stmt.setLong(1, userId);
                 stmt.setInt(2, movieId);
                 stmt.executeUpdate();
             }
-
             return "✅ Фильм добавлен в твою подборку!";
-
         } catch (SQLException e) {
-            e.printStackTrace();
+            log.error("Ошибка при добавлении фильма в подборку", e);
             return "Ошибка при добавлении фильма!";
         }
     }
@@ -236,7 +250,7 @@ public class MovieService {
         try {
             return externalMovieApi.searchMovie(title);
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Ошибка при поиске фильма по названию: {}", title, e);
             return null;
         }
     }
@@ -257,8 +271,7 @@ public class MovieService {
             WHERE api_provider = 'OMDB' AND external_id = ?
             """;
 
-        try (Connection conn = DB_connection.getConnection()) {
-
+        try (Connection conn = dbConnection.getConnection()) {
             conn.setAutoCommit(false);
 
             try {
@@ -288,9 +301,7 @@ public class MovieService {
                 }
 
                 saveMovieGenres(conn, movieId, apiMovie.getGenre());
-
                 conn.commit();
-
                 return movieId;
 
             } catch (SQLException e) {
@@ -299,7 +310,7 @@ public class MovieService {
             }
 
         } catch (SQLException e) {
-            e.printStackTrace();
+            log.error("Ошибка при сохранении фильма", e);
             return -1;
         }
     }
@@ -308,7 +319,6 @@ public class MovieService {
         if (rating == null || rating.equals("N/A")) {
             return 0.0;
         }
-
         try {
             return Double.parseDouble(rating);
         } catch (NumberFormatException e) {
@@ -316,67 +326,27 @@ public class MovieService {
         }
     }
 
-    private final Map<String, String> genreMapping = Map.ofEntries(
-            Map.entry("Action", "Боевик"),
-            Map.entry("Adventure", "Приключения"),
-            Map.entry("Animation", "Анимация"),
-            Map.entry("Biography", "Биография"),
-            Map.entry("Comedy", "Комедия"),
-            Map.entry("Crime", "Криминал"),
-            Map.entry("Documentary", "Документальный"),
-            Map.entry("Drama", "Драма"),
-            Map.entry("Family", "Семейный"),
-            Map.entry("Fantasy", "Фэнтези"),
-            Map.entry("Film-Noir", "Нуар"),
-            Map.entry("History", "Исторический"),
-            Map.entry("Horror", "Ужасы"),
-            Map.entry("Music", "Музыкальный"),
-            Map.entry("Musical", "Мюзикл"),
-            Map.entry("Mystery", "Детектив"),
-            Map.entry("Romance", "Мелодрама"),
-            Map.entry("Sci-Fi", "Фантастика"),
-            Map.entry("Sport", "Спорт"),
-            Map.entry("Thriller", "Триллер"),
-            Map.entry("War", "Военный"),
-            Map.entry("Western", "Вестерн")
-    );
-
-    private void saveMovieGenres(Connection conn, int movieId, String apiGenres)
-            throws SQLException {
-
+    private void saveMovieGenres(Connection conn, int movieId, String apiGenres) throws SQLException {
         if (apiGenres == null || apiGenres.isBlank()) {
             return;
         }
         String[] genres = apiGenres.split(", ");
 
-        String sql = """
-            SELECT id FROM genres
-            WHERE name = ?
-            """;
-
-        String insertSql = """
-            INSERT OR IGNORE INTO movie_genres (movie_id, genre_id)
-            VALUES (?, ?)
-            """;
+        String sql = "SELECT id FROM genres WHERE name = ?";
+        String insertSql = "INSERT OR IGNORE INTO movie_genres (movie_id, genre_id) VALUES (?, ?)";
 
         for (String apiGenre : genres) {
-
             String russianGenre = genreMapping.get(apiGenre);
-
             if (russianGenre == null) {
                 continue;
             }
 
             try (PreparedStatement selectStmt = conn.prepareStatement(sql)) {
                 selectStmt.setString(1, russianGenre);
-
                 try (ResultSet rs = selectStmt.executeQuery()) {
                     if (rs.next()) {
                         int genreId = rs.getInt("id");
-
-                        try (PreparedStatement insertStmt =
-                                     conn.prepareStatement(insertSql)) {
-
+                        try (PreparedStatement insertStmt = conn.prepareStatement(insertSql)) {
                             insertStmt.setInt(1, movieId);
                             insertStmt.setInt(2, genreId);
                             insertStmt.executeUpdate();

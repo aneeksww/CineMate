@@ -1,6 +1,8 @@
 package data;
 
 import database.DB_connection;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -8,24 +10,29 @@ import java.sql.SQLException;
 
 public class UserData {
 
-    public void SaveUser (long tgID, String username) throws SQLException {
+    private static final Logger log = LoggerFactory.getLogger(UserData.class);
+    private final DB_connection dbConnection;
 
-        String sql = """
-                INSERT INTO users (tg_id, username)
-                                VALUES (?, ?)
-                                ON CONFLICT(tg_id)
-                                DO UPDATE SET username = excluded.username
-                                """;
-        try (Connection connection = DB_connection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+    public UserData(DB_connection dbConnection) {
+        this.dbConnection = dbConnection;
+    }
 
-            statement.setLong(1, tgID);
-            statement.setString(2, username);
+    public UserData() {
+        this(new DB_connection());
+    }
 
-            int rows = statement.executeUpdate();
+    public void saveUser(long chatId, String username) {
+        String sql = "INSERT OR IGNORE INTO users (tg_id, username) VALUES (?, ?)";
 
-            System.out.println("rows changed: " + rows);
+        try (Connection connection = dbConnection.getConnection();
+             PreparedStatement stmt = connection.prepareStatement(sql)) {
 
+            stmt.setLong(1, chatId);
+            stmt.setString(2, username);
+            stmt.executeUpdate();
+
+        } catch (SQLException e) {
+            log.error("Ошибка при сохранении пользователя {}", chatId, e);
         }
     }
 }

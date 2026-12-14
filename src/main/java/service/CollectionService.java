@@ -3,133 +3,135 @@ package service;
 import database.DB_connection;
 import model.Movie;
 
-import java.sql.*;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
 
 public class CollectionService {
 
-    //список фильмов пользователя
+    private final DB_connection dbConnection;
+
+    public CollectionService(DB_connection dbConnection) {
+        this.dbConnection = dbConnection;
+    }
+
+    public CollectionService() {
+        this(new DB_connection());
+    }
+
     public String getUserMovies(long userId) {
-        String sql = "SELECT m.id, m.title, " +
-                "(SELECT g.name FROM movie_genres mg " +
-                " JOIN genres g ON g.id = mg.genre_id " +
-                " WHERE mg.movie_id = m.id LIMIT 1) AS genre " +
+        String sql = "SELECT m.id, m.title, m.description, m.imdb_rating " +
                 "FROM movies m " +
                 "JOIN user_movies um ON um.movie_id = m.id " +
                 "WHERE um.tg_id = ?";
+
         List<Movie> movies = new ArrayList<>();
 
-        try (Connection connection = DB_connection.getConnection();
+        try (Connection connection = dbConnection.getConnection();
              PreparedStatement stmt = connection.prepareStatement(sql)) {
 
             stmt.setLong(1, userId);
             ResultSet rs = stmt.executeQuery();
 
             while (rs.next()) {
+                // ИСПРАВЛЕНО: передаем genre и rating в правильном порядке
                 movies.add(new Movie(
                         rs.getInt("id"),
                         rs.getString("title"),
-                        rs.getString("genre"),
-                        ""
+                        "Неизвестно", // genre (в SQL его нет)
+                        rs.getString("description"),
+                        String.valueOf(rs.getDouble("imdb_rating"))
                 ));
             }
+
         } catch (SQLException e) {
             e.printStackTrace();
             return "Ошибка при получении подборки.";
         }
 
         if (movies.isEmpty()) {
-            return "У тебя пока нет фильмов в подборке.";
+            return "В вашей подборке пока нет фильмов.";
         }
 
-        StringBuilder sb = new StringBuilder("Твоя подборка:\n\n");
+        StringBuilder sb = new StringBuilder("Ваша подборка:\n\n");
         for (Movie m : movies) {
-            sb.append("• ").append(m.getTitle())
-                    .append(" (").append(m.getGenre()).append(")\n");
+            sb.append("🎬 ").append(m.getTitle())
+                    .append(" — ⭐ ").append(m.getRating()).append("\n");
         }
         return sb.toString();
     }
 
-    // случайгый фильм из подборки
     public String getRandomFromUser(long userId) {
-        String sql = "SELECT m.id, m.title, " +
-                "(SELECT g.name FROM movie_genres mg " +
-                " JOIN genres g ON g.id = mg.genre_id " +
-                " WHERE mg.movie_id = m.id LIMIT 1) AS genre " +
+        String sql = "SELECT m.title, m.description, m.imdb_rating " +
                 "FROM movies m " +
                 "JOIN user_movies um ON um.movie_id = m.id " +
-                "WHERE um.tg_id = ?";
-        List<Movie> movies = new ArrayList<>();
+                "WHERE um.tg_id = ? " +
+                "ORDER BY RANDOM() LIMIT 1";
 
-        try (Connection connection = DB_connection.getConnection();
+        try (Connection connection = dbConnection.getConnection();
              PreparedStatement stmt = connection.prepareStatement(sql)) {
 
             stmt.setLong(1, userId);
             ResultSet rs = stmt.executeQuery();
 
-            while (rs.next()) {
-                movies.add(new Movie(
-                        rs.getInt("id"),
-                        rs.getString("title"),
-                        rs.getString("genre"),
-                        ""
-                ));
+            if (rs.next()) {
+                return "🎬 " + rs.getString("title") + "\n\n" +
+                        rs.getString("description") + "\n\n" +
+                        "⭐ IMDb: " + rs.getDouble("imdb_rating");
             }
+
         } catch (SQLException e) {
             e.printStackTrace();
-            return "Ошибка при выборе случайного фильма.";
         }
-
-        if (movies.isEmpty()) {
-            return "Подборка пуста — нечего выбирать.";
-        }
-
-        Movie m = movies.get(new Random().nextInt(movies.size()));
-        return "Случайный из твоей подборки:\n" + m.getTitle() + " (" + m.getGenre() + ")";
+        return "В вашей подборке нет фильмов.";
     }
 
-    // удаление фильма из подборки
     public String deleteFromUserCollection(long userId, int movieId) {
         String sql = "DELETE FROM user_movies WHERE tg_id = ? AND movie_id = ?";
-        try (Connection connection = DB_connection.getConnection();
+
+        try (Connection connection = dbConnection.getConnection();
              PreparedStatement stmt = connection.prepareStatement(sql)) {
+
             stmt.setLong(1, userId);
             stmt.setInt(2, movieId);
+
             int rows = stmt.executeUpdate();
             if (rows > 0) {
-                return "🗑 Фильм удален из подборки.";
+                return "Фильм удален из подборки.";
             } else {
                 return "Фильм не найден в подборке.";
             }
+
         } catch (SQLException e) {
             e.printStackTrace();
             return "Ошибка при удалении фильма.";
         }
     }
 
-    // получение списка фильмов
     public List<Movie> getUserMoviesList(long userId) {
-        String sql = "SELECT m.id, m.title, " +
-                "(SELECT g.name FROM movie_genres mg " +
-                " JOIN genres g ON g.id = mg.genre_id " +
-                " WHERE mg.movie_id = m.id LIMIT 1) AS genre " +
+        String sql = "SELECT m.id, m.title, m.description, m.imdb_rating " +
                 "FROM movies m " +
                 "JOIN user_movies um ON um.movie_id = m.id " +
                 "WHERE um.tg_id = ?";
+
         List<Movie> movies = new ArrayList<>();
 
-        try (Connection connection = DB_connection.getConnection();
+        try (Connection connection = dbConnection.getConnection();
              PreparedStatement stmt = connection.prepareStatement(sql)) {
+
             stmt.setLong(1, userId);
             ResultSet rs = stmt.executeQuery();
+
             while (rs.next()) {
                 movies.add(new Movie(
                         rs.getInt("id"),
                         rs.getString("title"),
-                        rs.getString("genre"),
-                        ""
+                        "Неизвестно", // genre
+                        rs.getString("description"),
+                        String.valueOf(rs.getDouble("imdb_rating"))
                 ));
             }
         } catch (SQLException e) {

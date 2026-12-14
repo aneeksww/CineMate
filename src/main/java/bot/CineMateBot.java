@@ -271,8 +271,7 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                             "искать случайные картины и оставлять отзывы.\n\n" +
                             "👇 <i>Выбирай действие в меню ниже:</i>";
                     sendPhoto(chatId, "images/welcome.jpg", helloText, mainMenu());
-                    try { UserData.SaveUser(userIdLong, update.getMessage().getFrom().getUserName()); } catch (SQLException e) { e.printStackTrace(); }
-                }
+                    UserData.saveUser(userIdLong, update.getMessage().getFrom().getUserName());                }
             }
         }
     }

@@ -1,5 +1,7 @@
 package bot;
 
+import api.ExternalMovieApi;
+import data.UserData;
 import database.DB_connection;
 import org.telegram.telegrambots.longpolling.TelegramBotsLongPollingApplication;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
@@ -25,49 +27,39 @@ public class Main {
         String omdbApiKey = System.getenv("OMDB_API_KEY");
 
         if (botToken == null || botToken.isBlank()) {
-            throw new IllegalStateException(
-                    "Не задана переменная окружения BOT_TOKEN. "
-                            + "Укажите токен Telegram-бота."
-            );
+            throw new IllegalStateException("Не задана переменная окружения BOT_TOKEN.");
         }
-
         if (omdbApiKey == null || omdbApiKey.isBlank()) {
-            throw new IllegalStateException(
-                    "Не задана переменная окружения OMDB_API_KEY. "
-                            + "Укажите ключ доступа к OMDb API."
-            );
+            throw new IllegalStateException("Не задана переменная окружения OMDB_API_KEY.");
         }
 
-        DB_connection.initializeDatabase();
+        DB_connection dbConnection = new DB_connection();
+        dbConnection.initializeDatabase();
         log.info("db started");
 
-        try (Connection connection = DB_connection.getConnection()) {
+        try (Connection connection = dbConnection.getConnection()) {
             log.info("db connection successful");
         } catch (SQLException e) {
             log.error("db not started", e);
             return;
         }
 
-        MovieService movieService = new MovieService();
-        CollectionService collectionService = new CollectionService();
-        ReviewService reviewService = new ReviewService();
+        MovieService movieService = new MovieService(dbConnection, new ExternalMovieApi());
+        CollectionService collectionService = new CollectionService(dbConnection);
+        ReviewService reviewService = new ReviewService(dbConnection);
 
-        MovieDatabaseInitializer initializer =
-                new MovieDatabaseInitializer(movieService);
+        UserData userData = new UserData(dbConnection);
 
+        MovieDatabaseInitializer initializer = new MovieDatabaseInitializer(movieService);
         initializer.fillDatabase();
 
-        TelegramBotsLongPollingApplication botsApplication =
-                new TelegramBotsLongPollingApplication();
+        TelegramBotsLongPollingApplication botsApplication = new TelegramBotsLongPollingApplication();
 
         CineMateBot bot = new CineMateBot(
                 botToken, movieService, collectionService, reviewService
         );
 
         botsApplication.registerBot(botToken, bot);
-
         log.info("bot started");
-
-        System.out.println(movieService.getTopMoviesByGenre(4));
     }
 }
