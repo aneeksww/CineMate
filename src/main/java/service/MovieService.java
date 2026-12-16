@@ -12,14 +12,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.LinkedHashMap;
-
-import api.ExternalMovieApi;
-import model.ApiMovie;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 
 public class MovieService {
 
@@ -29,14 +21,12 @@ public class MovieService {
     private final ExternalMovieApi externalMovieApi;
     private final Map<String, String> genreMapping;
 
-    // Конструктор для внедрения зависимостей (используется в тестах)
     public MovieService(DB_connection dbConnection, ExternalMovieApi externalMovieApi) {
         this.dbConnection = dbConnection;
         this.externalMovieApi = externalMovieApi;
         this.genreMapping = initializeGenreMapping();
     }
 
-    // Конструктор по умолчанию (используется в Main.java)
     public MovieService() {
         this(new DB_connection(), new ExternalMovieApi());
     }
@@ -60,10 +50,6 @@ public class MovieService {
     public String startAddMovie(long userId) {
         return "Введите название фильма:";
     }
-    private final ExternalMovieApi externalMovieApi = new ExternalMovieApi();
-
-    private static final Logger logger =
-            LoggerFactory.getLogger(MovieService.class);
 
     public String getBaseMovies() {
         String sql = "SELECT m.id, m.title, " +
@@ -172,20 +158,35 @@ public class MovieService {
     }
 
     public String getTopMoviesByGenre(int genreId) {
+        List<Movie> movies = getTopMoviesByGenreList(genreId);
 
+        if (movies.isEmpty()) {
+            return "В этом жанре пока нет фильмов.";
+        }
+
+        StringBuilder sb = new StringBuilder("🏆 ТОП-10 ФИЛЬМОВ\n\n");
+        int position = 1;
+        for (Movie m : movies) {
+            sb.append(position++).append(". ")
+                    .append(m.getTitle()).append(" — ⭐ ")
+                    .append(m.getRating()).append("\n");
+        }
+        return sb.toString();
+    }
+
+    public List<Movie> getTopMoviesByGenreList(int genreId) {
         String sql = """
-        SELECT m.title, m.imdb_rating, g.name AS genre
+        SELECT m.id, m.title, m.imdb_rating
         FROM movies m
         JOIN movie_genres mg ON mg.movie_id = m.id
-        JOIN genres g ON g.id = mg.genre_id
         WHERE m.source = 'API'
-          AND g.id = ?
+          AND mg.genre_id = ?
           AND m.imdb_rating > 0
         ORDER BY m.imdb_rating DESC
         LIMIT 10
         """;
 
-        StringBuilder sb = new StringBuilder("🏆 ТОП-10 ФИЛЬМОВ\n\n");
+        List<Movie> movies = new ArrayList<>();
 
         try (Connection conn = dbConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -193,28 +194,37 @@ public class MovieService {
             stmt.setInt(1, genreId);
 
             try (ResultSet rs = stmt.executeQuery()) {
-                int position = 1;
                 while (rs.next()) {
-                    sb.append(position++).append(". ")
-                            .append(rs.getString("title")).append(" — ⭐ ")
-                            .append(rs.getDouble("imdb_rating")).append("\n");
-                }
-                if (position == 1) {
-                    return "В этом жанре пока нет фильмов.";
+                    movies.add(new Movie(
+                            rs.getInt("id"),
+                            rs.getString("title"),
+                            "Неизвестно",
+                            "",
+                            String.valueOf(rs.getDouble("imdb_rating"))
+                    ));
                 }
             }
 
         } catch (SQLException e) {
             log.error("Ошибка при получении топа фильмов", e);
-            return "Ошибка при получении топа фильмов.";
         }
 
-        return sb.toString();
+        return movies;
     }
 
     public String getRandomFromBase(int genreId) {
+        Movie movie = getRandomFromBaseMovie(genreId);
+        if (movie == null) {
+            return "В этом жанре пока нет фильмов.";
+        }
+        return "🎬 <b>" + movie.getTitle() + "</b>\n\n"
+                + movie.getDesc() + "\n\n"
+                + "⭐ IMDb: " + movie.getRating();
+    }
+
+    public Movie getRandomFromBaseMovie(int genreId) {
         String sql = """
-        SELECT m.title, m.description, m.imdb_rating
+        SELECT m.id, m.title, m.description, m.imdb_rating
         FROM movies m
         JOIN movie_genres mg ON mg.movie_id = m.id
         WHERE m.source = 'API'
@@ -230,9 +240,13 @@ public class MovieService {
 
             try (ResultSet rs = stmt.executeQuery()) {
                 if (rs.next()) {
-                    return "🎬 <b>" + rs.getString("title") + "</b>\n\n"
-                            + rs.getString("description") + "\n\n"
-                            + "⭐ IMDb: " + rs.getDouble("imdb_rating");
+                    return new Movie(
+                            rs.getInt("id"),
+                            rs.getString("title"),
+                            "Неизвестно",
+                            rs.getString("description"),
+                            String.valueOf(rs.getDouble("imdb_rating"))
+                    );
                 }
             }
 
@@ -240,7 +254,7 @@ public class MovieService {
             log.error("Ошибка при получении случайного фильма", e);
         }
 
-        return "В этом жанре пока нет фильмов.";
+        return null;
     }
 
     public String addMovie(long userId, String title, int movieId) {
@@ -257,7 +271,22 @@ public class MovieService {
             log.error("Ошибка при добавлении фильма в подборку", e);
             return "Ошибка при добавлении фильма!";
         }
-        return "Не удалось добавить фильм в коллекцию.";
+    }
+
+    public String addMovieById(long userId, int movieId) {
+        try {
+            String sql = "INSERT OR IGNORE INTO user_movies (tg_id, movie_id) VALUES (?, ?)";
+            try (Connection conn = dbConnection.getConnection();
+                 PreparedStatement stmt = conn.prepareStatement(sql)) {
+                stmt.setLong(1, userId);
+                stmt.setInt(2, movieId);
+                stmt.executeUpdate();
+            }
+            return "✅ Фильм добавлен в твою подборку!";
+        } catch (SQLException e) {
+            log.error("Ошибка при добавлении фильма в подборку", e);
+            return "Ошибка при добавлении фильма!";
+        }
     }
 
     public ApiMovie findMovieByTitle(String title) {

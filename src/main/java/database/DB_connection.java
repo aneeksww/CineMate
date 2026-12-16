@@ -12,7 +12,7 @@ public class DB_connection {
 
     private static final String URL = "jdbc:sqlite:cinemate.db";
 
-    public static Connection getConnection() throws SQLException {
+    public Connection getConnection() throws SQLException {
         Connection connection = DriverManager.getConnection(URL);
 
         connection.createStatement().execute("PRAGMA foreign_keys = ON");

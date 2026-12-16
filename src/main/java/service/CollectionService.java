@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory;
 
 public class CollectionService {
 
+    private static final Logger logger = LoggerFactory.getLogger(CollectionService.class);
     private final DB_connection dbConnection;
 
     public CollectionService(DB_connection dbConnection) {
@@ -40,11 +41,10 @@ public class CollectionService {
             ResultSet rs = stmt.executeQuery();
 
             while (rs.next()) {
-                // ИСПРАВЛЕНО: передаем genre и rating в правильном порядке
                 movies.add(new Movie(
                         rs.getInt("id"),
                         rs.getString("title"),
-                        "Неизвестно", // genre (в SQL его нет)
+                        "Неизвестно",
                         rs.getString("description"),
                         String.valueOf(rs.getDouble("imdb_rating"))
                 ));
@@ -133,7 +133,7 @@ public class CollectionService {
                 movies.add(new Movie(
                         rs.getInt("id"),
                         rs.getString("title"),
-                        "Неизвестно", // genre
+                        "Неизвестно",
                         rs.getString("description"),
                         String.valueOf(rs.getDouble("imdb_rating"))
                 ));
