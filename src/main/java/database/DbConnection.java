@@ -1,3 +1,4 @@
+
 package database;
 
 import java.sql.Connection;
@@ -11,9 +12,11 @@ public class DB_connection {
 
     private static final String URL = "jdbc:sqlite:cinemate.db";
 
-    public Connection getConnection() throws SQLException {
+    public static Connection getConnection() throws SQLException {
         Connection connection = DriverManager.getConnection(URL);
+
         connection.createStatement().execute("PRAGMA foreign_keys = ON");
+
         return connection;
     }
 
@@ -23,20 +26,28 @@ public class DB_connection {
                 throw new SQLException("init.sql not found");
             }
 
-            String sql = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+            String sql = new String(
+                    input.readAllBytes(),
+                    StandardCharsets.UTF_8
+            );
 
-            try (Connection connection = this.getConnection();
+            try (Connection connection = getConnection();
                  Statement statement = connection.createStatement()) {
 
                 String[] queries = sql.split(";");
+
                 for (String query : queries) {
                     if (!query.isBlank()) {
                         statement.execute(query);
                     }
                 }
             }
+
         } catch (java.io.IOException e) {
             throw new SQLException("Failed to read init.sql", e);
         }
     }
 }
+
+
+

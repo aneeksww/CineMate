@@ -10,6 +10,9 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 public class CollectionService {
 
     private final DB_connection dbConnection;
@@ -48,8 +51,8 @@ public class CollectionService {
             }
 
         } catch (SQLException e) {
-            e.printStackTrace();
-            return "Ошибка при получении подборки.";
+            logger.error("Ошибка при получении подборки", e);
+            return "Подборка не найдена";
         }
 
         if (movies.isEmpty()) {
@@ -84,7 +87,8 @@ public class CollectionService {
             }
 
         } catch (SQLException e) {
-            e.printStackTrace();
+            logger.error("Ошибка при выборе случайного фильма", e);
+            return "Случайный фильм не найден";
         }
         return "В вашей подборке нет фильмов.";
     }
@@ -106,8 +110,8 @@ public class CollectionService {
             }
 
         } catch (SQLException e) {
-            e.printStackTrace();
-            return "Ошибка при удалении фильма.";
+            logger.error("Ошибка при удалении фильма", e);
+            return "Фильм не удален";
         }
     }
 
@@ -135,7 +139,7 @@ public class CollectionService {
                 ));
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            logger.error("Ошибка при получении списка фильмов", e);
         }
         return movies;
     }

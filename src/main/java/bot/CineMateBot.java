@@ -147,6 +147,8 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                         }
                     }
 
+                    case "help" -> sendMsg(chatId, getHelpText(), backKeyboard());
+
                     // кнопки динамические
                     default -> {
                         if (data.equals("confirm_add_movie")) {
@@ -271,7 +273,14 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                             "искать случайные картины и оставлять отзывы.\n\n" +
                             "👇 <i>Выбирай действие в меню ниже:</i>";
                     sendPhoto(chatId, "images/welcome.jpg", helloText, mainMenu());
-                    UserData.saveUser(userIdLong, update.getMessage().getFrom().getUserName());                }
+                    try { userData.SaveUser(userIdLong, update.getMessage().getFrom().getUserName()); } catch (SQLException e) { logger.error("Ошибка при взаимодействии с ботом", e); }
+                }
+
+                //справка
+                if (text.equals("/help") || text.startsWith("/help@")) {
+                    sendMsg(chatId, getHelpText(), backKeyboard());
+                    continue;
+                }
             }
         }
     }
@@ -303,6 +312,8 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                         InlineKeyboardButton.builder().text("🎬 База фильмов").callbackData("local_movies").build(),
                         InlineKeyboardButton.builder().text("🎰 Случайный из базы").callbackData("random_local").build()))
                 .keyboardRow(new InlineKeyboardRow(InlineKeyboardButton.builder().text("✍️ Мои отзывы").callbackData("my_reviews").build()))
+                .keyboardRow(new InlineKeyboardRow(
+                        InlineKeyboardButton.builder().text("❔ Справка").callbackData("help").build()))
                 .build();
     }
 
@@ -420,5 +431,36 @@ public class CineMateBot implements LongPollingUpdateConsumer {
 
     private InlineKeyboardMarkup backKeyboard() {
         return InlineKeyboardMarkup.builder().keyboardRow(new InlineKeyboardRow(InlineKeyboardButton.builder().text("⬅ Главное меню").callbackData("main_menu").build())).build();
+    }
+    private String getHelpText() {
+        return """
+            ❔ <b>Справка CineMate</b>
+
+            🎬 <b>Добавление фильма</b>
+            Нажми «Добавить фильм» и введи название.
+            Бот найдёт фильм через IMDb и предложит добавить его в твою коллекцию.
+
+            📚 <b>Моя подборка</b>
+            Здесь отображаются сохранённые тобой фильмы.
+            Ты можешь удалить фильм из коллекции или выбрать случайный фильм из неё.
+
+            🎲 <b>Случайный из подборки</b>
+            Бот случайным образом выберет один фильм из твоей личной коллекции.
+
+            🎞 <b>База фильмов</b>
+            Выбери жанр, чтобы посмотреть топ-10 фильмов по рейтингу IMDb.
+
+            🎰 <b>Случайный из базы</b>
+            Выбери жанр и получи случайный фильм из общей базы.
+
+            ✍️ <b>Мои отзывы</b>
+            Здесь можно посмотреть свои отзывы и оценки.
+            Чтобы добавить отзыв, выбери фильм из личной коллекции,
+            поставь оценку от 1 до 10 и напиши комментарий.
+
+            <b>Команды:</b>
+            /start — запуск бота и открытие главного меню.
+            /help — показать справку.
+            """;
     }
 }

@@ -12,6 +12,14 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.LinkedHashMap;
+
+import api.ExternalMovieApi;
+import model.ApiMovie;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 
 public class MovieService {
 
@@ -52,6 +60,10 @@ public class MovieService {
     public String startAddMovie(long userId) {
         return "Введите название фильма:";
     }
+    private final ExternalMovieApi externalMovieApi = new ExternalMovieApi();
+
+    private static final Logger logger =
+            LoggerFactory.getLogger(MovieService.class);
 
     public String getBaseMovies() {
         String sql = "SELECT m.id, m.title, " +
@@ -160,6 +172,7 @@ public class MovieService {
     }
 
     public String getTopMoviesByGenre(int genreId) {
+
         String sql = """
         SELECT m.title, m.imdb_rating, g.name AS genre
         FROM movies m
@@ -244,6 +257,7 @@ public class MovieService {
             log.error("Ошибка при добавлении фильма в подборку", e);
             return "Ошибка при добавлении фильма!";
         }
+        return "Не удалось добавить фильм в коллекцию.";
     }
 
     public ApiMovie findMovieByTitle(String title) {
