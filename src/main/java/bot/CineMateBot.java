@@ -19,6 +19,8 @@ import org.slf4j.LoggerFactory;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import data.UserData;
 import service.CollectionService;
@@ -32,6 +34,9 @@ public class CineMateBot implements LongPollingUpdateConsumer {
     private final TelegramClient telegramClient;
     private final BotLogic logic;
 
+    // Защита от повторной обработки одного и того же Update
+    private final Set<Integer> processedUpdates = ConcurrentHashMap.newKeySet();
+
     public CineMateBot(String token,
                        MovieService movieService,
                        CollectionService collectionService,
@@ -43,6 +48,11 @@ public class CineMateBot implements LongPollingUpdateConsumer {
     @Override
     public void consume(List<Update> updates) {
         for (Update update : updates) {
+            if (!processedUpdates.add(update.getUpdateId())) {
+                // Этот update уже обрабатывали — пропускаем
+                continue;
+            }
+
             try {
                 if (update.hasCallbackQuery()) {
                     String data = update.getCallbackQuery().getData();
@@ -64,7 +74,7 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                     sendResponse(chatId, response);
                 }
             } catch (Exception e) {
-                log.error("Ошибка обработки update", e);
+                log.error("Ошибка обработки update {}", update.getUpdateId(), e);
             }
         }
     }
