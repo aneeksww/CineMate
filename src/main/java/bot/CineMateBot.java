@@ -16,11 +16,10 @@ import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKe
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 import data.UserData;
 import service.CollectionService;
@@ -34,24 +33,19 @@ public class CineMateBot implements LongPollingUpdateConsumer {
     private final TelegramClient telegramClient;
     private final BotLogic logic;
 
-    // Защита от повторной обработки одного и того же Update
-    private final Set<Integer> processedUpdates = ConcurrentHashMap.newKeySet();
 
     public CineMateBot(String token,
                        MovieService movieService,
                        CollectionService collectionService,
-                       ReviewService reviewService) {
+                       ReviewService reviewService,
+                       UserData userData) {
         this.telegramClient = new OkHttpTelegramClient(token);
-        this.logic = new BotLogic(new UserData(), movieService, collectionService, reviewService);
+        this.logic = new BotLogic(userData, movieService, collectionService, reviewService);
     }
 
     @Override
     public void consume(List<Update> updates) {
         for (Update update : updates) {
-            if (!processedUpdates.add(update.getUpdateId())) {
-                // Этот update уже обрабатывали — пропускаем
-                continue;
-            }
 
             try {
                 if (update.hasCallbackQuery()) {
@@ -124,23 +118,30 @@ public class CineMateBot implements LongPollingUpdateConsumer {
         }
     }
 
-    private void sendPhoto(long chatId, String imagePath, String caption, InlineKeyboardMarkup markup) {
-        InputStream is = getClass().getClassLoader().getResourceAsStream(imagePath);
-        if (is == null) {
-            sendMsg(chatId, caption, markup);
-            return;
-        }
-        InputFile photo = new InputFile(is, imagePath);
-        SendPhoto msg = SendPhoto.builder()
-                .chatId(chatId)
-                .photo(photo)
-                .caption(caption)
-                .parseMode("HTML")
-                .replyMarkup(markup)
-                .build();
-        try {
+    private void sendPhoto(long chatId, String imagePath,
+                           String caption, InlineKeyboardMarkup markup) {
+
+        try (InputStream is = getClass().getClassLoader()
+                .getResourceAsStream(imagePath)) {
+
+            if (is == null) {
+                sendMsg(chatId, caption, markup);
+                return;
+            }
+
+            InputFile photo = new InputFile(is, imagePath);
+
+            SendPhoto msg = SendPhoto.builder()
+                    .chatId(chatId)
+                    .photo(photo)
+                    .caption(caption)
+                    .parseMode("HTML")
+                    .replyMarkup(markup)
+                    .build();
+
             telegramClient.execute(msg);
-        } catch (TelegramApiException e) {
+
+        } catch (TelegramApiException | IOException e) {
             log.error("Ошибка отправки фото", e);
         }
     }

@@ -50,7 +50,12 @@ public class MovieDatabaseInitializer {
             }
         }
 
-        movieService.markPopularMoviesImportCompleted();
+        if (notFound == 0) {
+            movieService.markPopularMoviesImportCompleted();
+            logger.info("Импорт популярных фильмов успешно завершён.");
+        } else {
+            logger.warn("Импорт завершён не полностью. При следующем запуске будет повторена попытка.");
+        }
 
         logger.info("\nЗагрузка завершена!");
         logger.info("Успешно обработано: " + saved);

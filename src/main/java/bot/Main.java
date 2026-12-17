@@ -56,7 +56,7 @@ public class Main {
         TelegramBotsLongPollingApplication botsApplication = new TelegramBotsLongPollingApplication();
 
         CineMateBot bot = new CineMateBot(
-                botToken, movieService, collectionService, reviewService
+                botToken, movieService, collectionService, reviewService, userData
         );
 
         botsApplication.registerBot(botToken, bot);

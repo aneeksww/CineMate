@@ -139,7 +139,7 @@ public class BotLogic {
             if (movieId == -1) {
                 return BotResponse.textOnly("Не удалось сохранить фильм. Попробуй ещё раз.");
             }
-            String result = movieService.addMovie(userId, apiMovie.getTitle(), movieId);
+            String result = movieService.addMovie(userId, movieId);
             session(userId).clearState();
             session(userId).setTempApiMovie(null);
             return BotResponse.photo("images/welcome.jpg", result, mainMenu());
@@ -169,7 +169,7 @@ public class BotLogic {
 
         if (data.startsWith("add_from_base_")) {
             int movieId = Integer.parseInt(data.substring("add_from_base_".length()));
-            String result = movieService.addMovieById(userId, movieId);
+            String result = movieService.addMovie(userId, movieId);
             return BotResponse.photo("images/welcome.jpg", result, mainMenu());
         }
 
@@ -213,6 +213,19 @@ public class BotLogic {
     }
 
     public BotResponse handleText(long userId, String username, String text) {
+        if (text.equals("/start") || text.startsWith("/start ")) {
+            String helloText = "👋 <b>Привет!</b> Я — <b>CineMate</b>.\n\n" +
+                    "Твой личный кино-помощник. Здесь ты можешь собирать фильмы в свою подборку, " +
+                    "искать случайные картины и оставлять отзывы.\n\n" +
+                    "👇 <i>Выбирай действие в меню ниже:</i>";
+            userData.saveUser(userId, username);
+            return BotResponse.photo("images/welcome.jpg", helloText, mainMenu());
+        }
+
+        if (text.equals("/help") || text.startsWith("/help@") || text.startsWith("/help ")) {
+            return BotResponse.photo("images/help.jpg", getHelpText(), backKeyboard());
+        }
+
         if ("AWAITING_TITLE".equals(session(userId).getState())) {
             if (text.startsWith("/")) {
                 session(userId).clearState();
@@ -253,19 +266,6 @@ public class BotLogic {
             session(userId).clearTempReview();
 
             return BotResponse.photo("images/welcome.jpg", result, mainMenu());
-        }
-
-        if (text.equals("/start")) {
-            String helloText = "👋 <b>Привет!</b> Я — <b>CineMate</b>.\n\n" +
-                    "Твой личный кино-помощник. Здесь ты можешь собирать фильмы в свою подборку, " +
-                    "искать случайные картины и оставлять отзывы.\n\n" +
-                    "👇 <i>Выбирай действие в меню ниже:</i>";
-            userData.saveUser(userId, username);
-            return BotResponse.photo("images/welcome.jpg", helloText, mainMenu());
-        }
-
-        if (text.equals("/help") || text.startsWith("/help@")) {
-            return BotResponse.photo("images/help.jpg", getHelpText(), backKeyboard());
         }
 
         return BotResponse.textOnly("Неизвестная команда.");

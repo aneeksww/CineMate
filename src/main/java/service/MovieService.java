@@ -257,32 +257,26 @@ public class MovieService {
         return null;
     }
 
-    public String addMovie(long userId, String title, int movieId) {
-        try {
-            String sql3 = "INSERT OR IGNORE INTO user_movies (tg_id, movie_id) VALUES (?, ?)";
-            try (Connection conn = dbConnection.getConnection();
-                 PreparedStatement stmt = conn.prepareStatement(sql3)) {
-                stmt.setLong(1, userId);
-                stmt.setInt(2, movieId);
-                stmt.executeUpdate();
-            }
-            return "✅ Фильм добавлен в твою подборку!";
-        } catch (SQLException e) {
-            log.error("Ошибка при добавлении фильма в подборку", e);
-            return "Ошибка при добавлении фильма!";
-        }
-    }
+    public String addMovie(long userId, int movieId) {
+        String sql = """
+        INSERT OR IGNORE INTO user_movies (tg_id, movie_id)
+        VALUES (?, ?)
+        """;
 
-    public String addMovieById(long userId, int movieId) {
-        try {
-            String sql = "INSERT OR IGNORE INTO user_movies (tg_id, movie_id) VALUES (?, ?)";
-            try (Connection conn = dbConnection.getConnection();
-                 PreparedStatement stmt = conn.prepareStatement(sql)) {
-                stmt.setLong(1, userId);
-                stmt.setInt(2, movieId);
-                stmt.executeUpdate();
+        try (Connection conn = dbConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setLong(1, userId);
+            stmt.setInt(2, movieId);
+
+            int rowsAffected = stmt.executeUpdate();
+
+            if (rowsAffected == 1) {
+                return "✅ Фильм добавлен в твою подборку!";
+            } else {
+                return "ℹ️ Этот фильм уже есть в твоей подборке.";
             }
-            return "✅ Фильм добавлен в твою подборку!";
+
         } catch (SQLException e) {
             log.error("Ошибка при добавлении фильма в подборку", e);
             return "Ошибка при добавлении фильма!";
@@ -292,7 +286,11 @@ public class MovieService {
     public ApiMovie findMovieByTitle(String title) {
         try {
             return externalMovieApi.searchMovie(title);
-        } catch (Exception e) {
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            log.error("Поиск фильма был прерван: {}", title, e);
+            return null;
+        } catch (java.io.IOException | IllegalStateException e) {
             log.error("Ошибка при поиске фильма по названию: {}", title, e);
             return null;
         }
@@ -300,6 +298,10 @@ public class MovieService {
 
     public int saveMovie(ApiMovie apiMovie) {
         if (apiMovie == null) {
+            return -1;
+        }
+        if (apiMovie.getImdbId() == null || apiMovie.getImdbId().isBlank()) {
+            log.warn("Невозможно сохранить фильм без IMDb ID.");
             return -1;
         }
 

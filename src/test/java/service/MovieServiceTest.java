@@ -133,7 +133,7 @@ class MovieServiceTest {
         when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
         when(mockStatement.executeUpdate()).thenReturn(1);
 
-        String result = service.addMovie(42L, "Тестовый фильм", 7);
+        String result = service.addMovie(42L, 7);
 
         assertEquals("✅ Фильм добавлен в твою подборку!", result);
         verify(mockStatement).setLong(1, 42L);
@@ -148,7 +148,7 @@ class MovieServiceTest {
         when(mockDbConnection.getConnection()).thenReturn(mockConnection);
         when(mockConnection.prepareStatement(anyString())).thenThrow(new SQLException("boom"));
 
-        String result = service.addMovie(1L, "X", 1);
+        String result = service.addMovie(1L,  1);
 
         assertEquals("Ошибка при добавлении фильма!", result);
     }
@@ -242,7 +242,7 @@ class MovieServiceTest {
     @Test
     void testFindMovieByTitle_WhenApiThrows_ReturnsNull() throws Exception {
         MovieService service = createService();
-        when(mockExternalApi.searchMovie("Matrix")).thenThrow(new Exception("network"));
+        when(mockExternalApi.searchMovie("Matrix")).thenThrow(new IllegalStateException("network"));
 
         ApiMovie actual = service.findMovieByTitle("Matrix");
 

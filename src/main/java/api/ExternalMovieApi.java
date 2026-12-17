@@ -6,13 +6,17 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import model.ApiMovie;
 
 public class ExternalMovieApi {
 
-    private final HttpClient client = HttpClient.newHttpClient();
+    private final HttpClient client = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .build();
     private final String apiKey = System.getenv("OMDB_API_KEY");
     private final ObjectMapper mapper = new ObjectMapper();
 
@@ -22,7 +26,12 @@ public class ExternalMovieApi {
         }
     }
 
-    public ApiMovie searchMovie(String title) throws Exception {
+    public ApiMovie searchMovie(String title)
+            throws java.io.IOException, InterruptedException {
+
+        if (title == null || title.isBlank()) {
+            return null;
+        }
 
         String encodedTitle = URLEncoder.encode(title, StandardCharsets.UTF_8);
 
@@ -33,6 +42,7 @@ public class ExternalMovieApi {
 
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(uri)
+                .timeout(Duration.ofSeconds(15))
                 .GET()
                 .build();
 
@@ -40,17 +50,34 @@ public class ExternalMovieApi {
                 request,
                 HttpResponse.BodyHandlers.ofString()
         );
+
+        if (response.statusCode() != 200) {
+            throw new IllegalStateException(
+                    "OMDb API returned HTTP status: " + response.statusCode()
+            );
+        }
+
         JsonNode json = mapper.readTree(response.body());
+
+        if (json == null || json.isEmpty()) {
+            throw new IllegalStateException("OMDb API returned an empty response.");
+        }
         if (json.get("Response").asText().equals("False")) {
             return null;
         }
 
-        String imdbId = json.get("imdbID").asText();
-        String titleFromApi = json.get("Title").asText();
-        String year = json.get("Year").asText();
-        String genre = json.get("Genre").asText();
-        String description = json.get("Plot").asText();
-        String rating = json.get("imdbRating").asText();
+        String imdbId = getField(json, "imdbID");
+        String titleFromApi = getField(json, "Title");
+        String year = getField(json, "Year");
+        String genre = getField(json, "Genre");
+        String description = getField(json, "Plot");
+        String rating = getField(json, "imdbRating");
+
+        if (imdbId.isBlank() || titleFromApi.isBlank()) {
+            throw new IllegalStateException(
+                    "OMDb API returned a movie without an IMDb ID or title."
+            );
+        }
 
         return new ApiMovie(
                 imdbId,
@@ -60,5 +87,14 @@ public class ExternalMovieApi {
                 description,
                 rating
         );
+    }
+    private String getField(JsonNode json, String field) {
+        JsonNode value = json.get(field);
+
+        if (value == null || value.isNull() || value.asText().equals("N/A")) {
+            return "";
+        }
+
+        return value.asText();
     }
 }

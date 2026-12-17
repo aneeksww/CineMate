@@ -15,7 +15,9 @@ public class DB_connection {
     public Connection getConnection() throws SQLException {
         Connection connection = DriverManager.getConnection(URL);
 
-        connection.createStatement().execute("PRAGMA foreign_keys = ON");
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("PRAGMA foreign_keys = ON");
+        }
 
         return connection;
     }
