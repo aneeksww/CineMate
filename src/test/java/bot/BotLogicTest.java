@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import service.CollectionService;
 import service.MovieService;
 import service.ReviewService;
+import service.SharedCollectionService;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
@@ -16,7 +17,8 @@ class BotLogicTest {
                 mock(UserData.class),
                 mock(MovieService.class),
                 mock(CollectionService.class),
-                mock(ReviewService.class)
+                mock(ReviewService.class),
+                mock(SharedCollectionService.class)
         );
     }
 

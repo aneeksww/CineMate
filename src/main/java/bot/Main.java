@@ -12,10 +12,7 @@ import java.sql.SQLException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import service.MovieDatabaseInitializer;
-import service.MovieService;
-import service.CollectionService;
-import service.ReviewService;
+import service.*;
 
 public class Main {
 
@@ -47,6 +44,7 @@ public class Main {
         MovieService movieService = new MovieService(dbConnection, new ExternalMovieApi());
         CollectionService collectionService = new CollectionService(dbConnection);
         ReviewService reviewService = new ReviewService(dbConnection);
+        SharedCollectionService sharedCollectionService = new SharedCollectionService(dbConnection);
 
         UserData userData = new UserData(dbConnection);
 
@@ -56,8 +54,23 @@ public class Main {
         TelegramBotsLongPollingApplication botsApplication = new TelegramBotsLongPollingApplication();
 
         CineMateBot bot = new CineMateBot(
-                botToken, movieService, collectionService, reviewService, userData
+                botToken, movieService, collectionService,
+                reviewService, userData, sharedCollectionService
         );
+
+        try {
+            java.net.URL url = new java.net.URL("https://api.telegram.org");
+            java.net.HttpURLConnection connection =
+                    (java.net.HttpURLConnection) url.openConnection();
+
+            connection.setConnectTimeout(10000);
+            connection.setReadTimeout(10000);
+
+            System.out.println("Telegram API status: " + connection.getResponseCode());
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
 
         botsApplication.registerBot(botToken, bot);
         log.info("bot started");

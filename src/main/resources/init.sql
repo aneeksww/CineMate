@@ -67,6 +67,15 @@ CREATE TABLE IF NOT EXISTS app_settings (
     setting_value TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS shared_collections (
+    owner_tg_id INTEGER PRIMARY KEY,
+    token TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (owner_tg_id)
+        REFERENCES users(tg_id) ON DELETE CASCADE
+);
+
 CREATE INDEX IF NOT EXISTS idx_movies_title
     ON movies(title);
 

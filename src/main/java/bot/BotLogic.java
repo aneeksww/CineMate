@@ -7,6 +7,7 @@ import service.CollectionService;
 import service.MovieService;
 import service.ReviewService;
 import data.UserData;
+import service.SharedCollectionService;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -19,17 +20,21 @@ public class BotLogic {
     private final MovieService movieService;
     private final CollectionService collectionService;
     private final ReviewService reviewService;
+    private final SharedCollectionService sharedCollectionService;
+    private static final String BOT_USERNAME = "cinemate_moviebot";
 
     private final Map<Long, UserSession> sessions = new ConcurrentHashMap<>();
 
     public BotLogic(UserData userData,
                     MovieService movieService,
                     CollectionService collectionService,
-                    ReviewService reviewService) {
+                    ReviewService reviewService,
+                    SharedCollectionService sharedCollectionService) {
         this.userData = userData;
         this.movieService = movieService;
         this.collectionService = collectionService;
         this.reviewService = reviewService;
+        this.sharedCollectionService = sharedCollectionService;
     }
 
     private UserSession session(long userId) {
@@ -53,6 +58,7 @@ public class BotLogic {
                 String text = collectionService.getUserMovies(userId);
                 List<List<Button>> kb = List.of(
                         List.of(new Button("🗑 Удалить фильм", "delete_movie_menu")),
+                        List.of(new Button("🔗 Поделиться коллекцией", "share_collection")),
                         List.of(new Button("⬅ Главное меню", "main_menu"))
                 );
                 return BotResponse.photo("images/my_movies.jpg", text, kb);
@@ -124,6 +130,53 @@ public class BotLogic {
                 session(userId).setState("AWAITING_DELETE");
                 return BotResponse.photo("images/delete_movie.jpg",
                         "🗑 <b>Выберите фильм, который хотите удалить:</b>", deleteMovieKeyboard(userId));
+            }
+            case "share_collection": {
+                List<Movie> movies = collectionService.getUserMoviesList(userId);
+
+                if (movies.isEmpty()) {
+                    return BotResponse.photo(
+                            "images/my_movies.jpg",
+                            "Твоя подборка пуста. Добавь фильмы, чтобы поделиться ею.",
+                            backKeyboard()
+                    );
+                }
+
+                String token = sharedCollectionService.createShareToken(userId);
+
+                if (token == null) {
+                    return BotResponse.textOnly(
+                            "Не удалось создать ссылку. Попробуй ещё раз."
+                    );
+                }
+
+                String link = "https://t.me/" + BOT_USERNAME + "?start=share_" + token;
+
+                return BotResponse.photo(
+                        "images/my_movies.jpg",
+                        "🔗 <b>Ссылка на твою подборку готова!</b>\n\n" +
+                                "Отправь её другу, чтобы он мог посмотреть твою коллекцию " +
+                                "и добавить все фильмы к себе.\n\n" +
+                                link,
+                        List.of(
+                                List.of(new Button("❌ Отозвать ссылку", "revoke_share")),
+                                List.of(new Button("⬅ Главное меню", "main_menu"))
+                        )
+                );
+            }
+
+            case "revoke_share": {
+                boolean revoked = sharedCollectionService.revokeShare(userId);
+
+                String message = revoked
+                        ? "Ссылка на твою подборку отозвана. Теперь она недействительна."
+                        : "У тебя нет активной ссылки на подборку.";
+
+                return BotResponse.photo(
+                        "images/my_movies.jpg",
+                        message,
+                        backKeyboard()
+                );
             }
             case "help":
                 return BotResponse.photo("images/help.jpg", getHelpText(), backKeyboard());
@@ -209,16 +262,93 @@ public class BotLogic {
             return BotResponse.photo("images/random_base.jpg", text, movieFromBaseKeyboard(movie));
         }
 
+        if (data.startsWith("import_shared_")) {
+            String token = data.substring("import_shared_".length());
+
+            int imported = sharedCollectionService.importSharedCollection(token, userId);
+
+            if (imported == -1) {
+                return BotResponse.photo(
+                        "images/welcome.jpg",
+                        "Не удалось импортировать подборку. Возможно, ссылка больше не действует.",
+                        mainMenu()
+                );
+            }
+
+            if (imported == -2) {
+                return BotResponse.photo(
+                        "images/welcome.jpg",
+                        "Это твоя собственная подборка. Импортировать её нельзя.",
+                        mainMenu()
+                );
+            }
+
+            return BotResponse.photo(
+                    "images/welcome.jpg",
+                    "✅ Импорт завершён!\n\n" +
+                            "Добавлено новых фильмов: " + imported,
+                    mainMenu()
+            );
+        }
+
         return BotResponse.textOnly("Неизвестная команда.");
     }
 
     public BotResponse handleText(long userId, String username, String text) {
         if (text.equals("/start") || text.startsWith("/start ")) {
+            userData.saveUser(userId, username);
+
+            session(userId).clearState();
+            session(userId).setTempApiMovie(null);
+            session(userId).clearTempReview();
+
+            String[] parts = text.trim().split("\\s+", 2);
+
+            if (parts.length == 2 && parts[1].startsWith("share_")) {
+                String token = parts[1].substring("share_".length());
+
+                List<Movie> movies = sharedCollectionService.getSharedMovies(token);
+
+                if (movies == null) {
+                    return BotResponse.photo(
+                            "images/welcome.jpg",
+                            "Не удалось загрузить подборку. Попробуй позже.",
+                            mainMenu()
+                    );
+                }
+
+                if (movies.isEmpty()) {
+                    return BotResponse.photo(
+                            "images/welcome.jpg",
+                            "Эта подборка пока пуста.",
+                            mainMenu()
+                    );
+                }
+
+                StringBuilder sb = new StringBuilder();
+                sb.append("🎬 <b>Подборка пользователя CineMate</b>\n\n");
+
+                for (Movie movie : movies) {
+                    sb.append("• ").append(movie.getTitle()).append("\n");
+                }
+
+                sb.append("\nДобавить все эти фильмы в свою подборку?");
+
+                return BotResponse.photo(
+                        "images/my_movies.jpg",
+                        sb.toString(),
+                        List.of(
+                                List.of(new Button("➕ Добавить всю подборку",
+                                        "import_shared_" + token)),
+                                List.of(new Button("⬅ Главное меню", "main_menu"))
+                        )
+                );
+            }
             String helloText = "👋 <b>Привет!</b> Я — <b>CineMate</b>.\n\n" +
                     "Твой личный кино-помощник. Здесь ты можешь собирать фильмы в свою подборку, " +
                     "искать случайные картины и оставлять отзывы.\n\n" +
                     "👇 <i>Выбирай действие в меню ниже:</i>";
-            userData.saveUser(userId, username);
+
             return BotResponse.photo("images/welcome.jpg", helloText, mainMenu());
         }
 

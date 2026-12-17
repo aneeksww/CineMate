@@ -25,6 +25,7 @@ import data.UserData;
 import service.CollectionService;
 import service.MovieService;
 import service.ReviewService;
+import service.SharedCollectionService;
 
 public class CineMateBot implements LongPollingUpdateConsumer {
 
@@ -38,9 +39,10 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                        MovieService movieService,
                        CollectionService collectionService,
                        ReviewService reviewService,
-                       UserData userData) {
+                       UserData userData,
+                       SharedCollectionService sharedCollectionService) {
         this.telegramClient = new OkHttpTelegramClient(token);
-        this.logic = new BotLogic(userData, movieService, collectionService, reviewService);
+        this.logic = new BotLogic(userData, movieService, collectionService, reviewService, sharedCollectionService);
     }
 
     @Override
