@@ -1,7 +1,7 @@
 package repository;
 
 import api.ExternalMovieApi;
-import database.DB_connection;
+import database.DBConnection;
 import model.ApiMovie;
 import model.Movie;
 import org.slf4j.Logger;
@@ -17,11 +17,11 @@ public class SqliteMovieRepository implements IMovieRepository {
 
     private static final Logger log = LoggerFactory.getLogger(SqliteMovieRepository.class);
 
-    private final DB_connection dbConnection;
+    private final DBConnection dbConnection;
     private final ExternalMovieApi externalMovieApi;
     private final Map<String, String> genreMapping;
 
-    public SqliteMovieRepository(DB_connection dbConnection, ExternalMovieApi externalMovieApi) {
+    public SqliteMovieRepository(DBConnection dbConnection, ExternalMovieApi externalMovieApi) {
         this.dbConnection = dbConnection;
         this.externalMovieApi = externalMovieApi;
         this.genreMapping = initializeGenreMapping();

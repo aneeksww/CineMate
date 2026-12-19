@@ -67,11 +67,13 @@ public class ReviewCallbackHandler implements ICallbackHandler {
         }
 
         if (data.startsWith("rating_")) {
-            if (session.getTempMovieId() == null) {
+            if (session.getTempMovieId() == null ||
+                    session.getState() != UserSession.State.AWAITING_REVIEW_RATING) {
                 session.clearAll();
                 return BotResponse.photo("images/action_cancelled.jpg",
                         "Сначала выбери фильм для отзыва.", backKeyboard());
             }
+
             int rating = Integer.parseInt(data.substring("rating_".length()));
             session.setTempRating(rating);
             session.setState(UserSession.State.AWAITING_REVIEW_COMMENT);

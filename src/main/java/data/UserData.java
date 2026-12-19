@@ -1,6 +1,6 @@
 package data;
 
-import database.DB_connection;
+import database.DBConnection;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -11,14 +11,14 @@ import java.sql.SQLException;
 public class UserData {
 
     private static final Logger log = LoggerFactory.getLogger(UserData.class);
-    private final DB_connection dbConnection;
+    private final DBConnection dbConnection;
 
-    public UserData(DB_connection dbConnection) {
+    public UserData(DBConnection dbConnection) {
         this.dbConnection = dbConnection;
     }
 
     public UserData() {
-        this(new DB_connection());
+        this(new DBConnection());
     }
 
     public void saveUser(long chatId, String username) {

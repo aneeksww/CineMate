@@ -8,7 +8,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.sql.Statement;
 
-public class DB_connection {
+public class DBConnection {
 
     private static final String URL = "jdbc:sqlite:cinemate.db";
 
@@ -23,7 +23,7 @@ public class DB_connection {
     }
 
     public void initializeDatabase() throws SQLException {
-        try (InputStream input = DB_connection.class.getResourceAsStream("/init.sql")) {
+        try (InputStream input = DBConnection.class.getResourceAsStream("/init.sql")) {
             if (input == null) {
                 throw new SQLException("init.sql not found");
             }

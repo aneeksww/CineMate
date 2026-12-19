@@ -50,7 +50,7 @@ public class MovieDatabaseInitializer {
             }
         }
 
-        if (notFound == 0) {
+        if (saved == popularMovies.size() && saved > 0) {
             movieService.markPopularMoviesImportCompleted();
             logger.info("Импорт популярных фильмов успешно завершён.");
         } else {

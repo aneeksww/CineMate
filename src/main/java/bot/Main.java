@@ -2,7 +2,7 @@ package bot;
 
 import api.ExternalMovieApi;
 import data.UserData;
-import database.DB_connection;
+import database.DBConnection;
 import org.telegram.telegrambots.longpolling.TelegramBotsLongPollingApplication;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 
@@ -30,7 +30,7 @@ public class Main {
             throw new IllegalStateException("Не задана переменная окружения OMDB_API_KEY.");
         }
 
-        DB_connection dbConnection = new DB_connection();
+        DBConnection dbConnection = new DBConnection();
         dbConnection.initializeDatabase();
         log.info("db started");
 

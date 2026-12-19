@@ -1,6 +1,6 @@
 package service;
 
-import database.DB_connection;
+import database.DBConnection;
 import model.Review;
 import model.Movie;
 import org.slf4j.Logger;
@@ -16,14 +16,14 @@ import java.util.List;
 public class ReviewService {
 
     private static final Logger log = LoggerFactory.getLogger(ReviewService.class);
-    private final DB_connection dbConnection;
+    private final DBConnection dbConnection;
 
-    public ReviewService(DB_connection dbConnection) {
+    public ReviewService(DBConnection dbConnection) {
         this.dbConnection = dbConnection;
     }
 
     public ReviewService() {
-        this(new DB_connection());
+        this(new DBConnection());
     }
 
     public String getUserReviews(long userId) {

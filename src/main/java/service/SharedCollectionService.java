@@ -1,7 +1,7 @@
 
 package service;
 
-import database.DB_connection;
+import database.DBConnection;
 import model.Movie;
 
 import java.security.SecureRandom;
@@ -21,15 +21,15 @@ public class SharedCollectionService {
     private static final Logger logger =
             LoggerFactory.getLogger(SharedCollectionService.class);
 
-    private final DB_connection dbConnection;
+    private final DBConnection dbConnection;
     private final SecureRandom random = new SecureRandom();
 
-    public SharedCollectionService(DB_connection dbConnection) {
+    public SharedCollectionService(DBConnection dbConnection) {
         this.dbConnection = dbConnection;
     }
 
     public SharedCollectionService() {
-        this(new DB_connection());
+        this(new DBConnection());
     }
 
     // Создание или обновление ссылки на коллекцию
