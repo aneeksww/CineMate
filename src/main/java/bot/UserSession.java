@@ -3,21 +3,32 @@ package bot;
 import model.ApiMovie;
 
 public class UserSession {
-    private String state;
+
+    public enum State {
+        NONE,
+        AWAITING_TITLE,
+        AWAITING_MOVIE_CONFIRMATION,
+        AWAITING_REVIEW_MOVIE,
+        AWAITING_REVIEW_RATING,
+        AWAITING_REVIEW_COMMENT,
+        AWAITING_DELETE
+    }
+
+    private State state = State.NONE;
     private Integer tempMovieId;
     private Integer tempRating;
     private ApiMovie tempApiMovie;
 
-    public String getState() {
+    public State getState() {
         return state;
     }
 
-    public void setState(String state) {
+    public void setState(State state) {
         this.state = state;
     }
 
     public void clearState() {
-        this.state = null;
+        this.state = State.NONE;
     }
 
     public Integer getTempMovieId() {
@@ -50,7 +61,7 @@ public class UserSession {
     }
 
     public void clearAll() {
-        this.state = null;
+        this.state = State.NONE;
         this.tempMovieId = null;
         this.tempRating = null;
         this.tempApiMovie = null;

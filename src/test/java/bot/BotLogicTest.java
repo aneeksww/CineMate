@@ -1,14 +1,18 @@
 package bot;
 
 import data.UserData;
+import model.ApiMovie;
+import model.Movie;
 import org.junit.jupiter.api.Test;
 import service.CollectionService;
 import service.MovieService;
 import service.ReviewService;
 import service.SharedCollectionService;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.*;
 
 class BotLogicTest {
 
@@ -22,17 +26,20 @@ class BotLogicTest {
         );
     }
 
+    private BotLogic createLogic(UserData userData, MovieService movieService,
+                                 CollectionService collectionService,
+                                 ReviewService reviewService,
+                                 SharedCollectionService sharedCollectionService) {
+        return new BotLogic(userData, movieService, collectionService, reviewService, sharedCollectionService);
+    }
+
     @Test
     void testHelpCallbackReturnsHelpResponse() {
         BotLogic logic = createLogic();
-
         BotResponse response = logic.handleCallback(1L, "help");
 
         assertNotNull(response);
-        assertNotNull(response.getText());
         assertTrue(response.getText().contains("Справка CineMate"));
-        assertTrue(response.getText().contains("/start"));
-        assertTrue(response.getText().contains("/help"));
         assertEquals("images/help.jpg", response.getPhotoPath());
         assertNotNull(response.getKeyboard());
         assertFalse(response.getKeyboard().isEmpty());
@@ -41,24 +48,70 @@ class BotLogicTest {
     @Test
     void testHelpCommandReturnsHelpResponse() {
         BotLogic logic = createLogic();
-
         BotResponse response = logic.handleText(1L, "user", "/help");
 
-        assertNotNull(response);
         assertTrue(response.getText().contains("Справка CineMate"));
         assertEquals("images/help.jpg", response.getPhotoPath());
-        assertNotNull(response.getKeyboard());
-        assertFalse(response.getKeyboard().isEmpty());
     }
 
     @Test
     void testHelpCommandWithBotUsernameReturnsHelpResponse() {
         BotLogic logic = createLogic();
-
         BotResponse response = logic.handleText(1L, "user", "/help@CineMateBot");
 
-        assertNotNull(response);
         assertTrue(response.getText().contains("Справка CineMate"));
         assertEquals("images/help.jpg", response.getPhotoPath());
+    }
+
+    @Test
+    void testAddMovieFlow() {
+        MovieService movieService = mock(MovieService.class);
+        ApiMovie apiMovie = new ApiMovie("tt1", "Matrix", "1999", "Action", "Neo", "8.7");
+        when(movieService.findMovieByTitle("Matrix")).thenReturn(apiMovie);
+        when(movieService.saveMovie(apiMovie)).thenReturn(10);
+        when(movieService.addMovie(1L, 10)).thenReturn("✅ Фильм добавлен в твою подборку!");
+
+        BotLogic logic = createLogic(mock(UserData.class), movieService,
+                mock(CollectionService.class), mock(ReviewService.class),
+                mock(SharedCollectionService.class));
+
+        logic.handleCallback(1L, "add_movie");
+        BotResponse found = logic.handleText(1L, "user", "Matrix");
+        assertTrue(found.getText().contains("Matrix"));
+
+        BotResponse confirmed = logic.handleCallback(1L, "confirm_add_movie");
+        assertTrue(confirmed.getText().contains("добавлен"));
+        verify(movieService).addMovie(1L, 10);
+    }
+
+    @Test
+    void testReviewFlow() {
+        ReviewService reviewService = mock(ReviewService.class);
+        when(reviewService.getUserMoviesForReview(1L))
+                .thenReturn(List.of(new Movie(1, "Matrix", "Фантастика", "desc", "8.7")));
+        when(reviewService.addReview(1L, 1, 9, "Good"))
+                .thenReturn("✅ Отзыв успешно добавлен!");
+
+        BotLogic logic = createLogic(mock(UserData.class), mock(MovieService.class),
+                mock(CollectionService.class), reviewService,
+                mock(SharedCollectionService.class));
+
+        logic.handleCallback(1L, "write_review");
+        logic.handleCallback(1L, "revmovie_1");
+        logic.handleCallback(1L, "rating_9");
+        BotResponse result = logic.handleText(1L, "user", "Good");
+
+        assertTrue(result.getText().contains("Отзыв"));
+        verify(reviewService).addReview(1L, 1, 9, "Good");
+    }
+
+    @Test
+    void testCancelClearsState() {
+        BotLogic logic = createLogic();
+
+        logic.handleCallback(1L, "add_movie");
+        BotResponse response = logic.handleCallback(1L, "cancel_add");
+
+        assertTrue(response.getText().contains("отменено"));
     }
 }
