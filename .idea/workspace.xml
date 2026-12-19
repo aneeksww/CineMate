@@ -5,14 +5,10 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="4f0a90f5-5c36-4091-aaf6-ad106db31054" name="Changes" comment="farm aura">
-      <change afterPath="$PROJECT_DIR$/src/main/java/bot/BaseMovieCallbackHandler.java" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/main/java/bot/CollectionCallbackHandler.java" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/main/java/bot/ICallbackHandler.java" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/main/java/bot/ReviewCallbackHandler.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/pom.xml" beforeDir="false" afterPath="$PROJECT_DIR$/pom.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/bot/BotLogic.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bot/BotLogic.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/bot/UserSession.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bot/UserSession.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/test/java/bot/BotLogicTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/java/bot/BotLogicTest.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/java/repository/IMovieRepository.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/java/repository/SqliteMovieRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/service/MovieService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/service/MovieService.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/test/java/service/MovieServiceTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/java/service/MovieServiceTest.java" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
@@ -23,6 +19,7 @@
   <component name="FileTemplateManagerImpl">
     <option name="RECENT_TEMPLATES">
       <list>
+        <option value="Interface" />
         <option value="Class" />
       </list>
     </option>
