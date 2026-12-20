@@ -12,7 +12,13 @@ import java.sql.SQLException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import service.*;
+import repository.IMovieRepository;
+import repository.SqliteMovieRepository;
+import service.MovieService;
+import service.CollectionService;
+import service.ReviewService;
+import service.SharedCollectionService;
+import service.MovieDatabaseInitializer;
 
 public class Main {
 
@@ -30,6 +36,8 @@ public class Main {
             throw new IllegalStateException("Не задана переменная окружения OMDB_API_KEY.");
         }
 
+        ExternalMovieApi externalMovieApi = new ExternalMovieApi();
+
         DBConnection dbConnection = new DBConnection();
         dbConnection.initializeDatabase();
         log.info("db started");
@@ -41,7 +49,11 @@ public class Main {
             return;
         }
 
-        MovieService movieService = new MovieService(dbConnection, new ExternalMovieApi());
+        IMovieRepository movieRepository =
+                new SqliteMovieRepository(dbConnection);
+
+        MovieService movieService =
+                new MovieService(movieRepository, externalMovieApi);
         CollectionService collectionService = new CollectionService(dbConnection);
         ReviewService reviewService = new ReviewService(dbConnection);
         SharedCollectionService sharedCollectionService = new SharedCollectionService(dbConnection);
@@ -57,20 +69,6 @@ public class Main {
                 botToken, movieService, collectionService,
                 reviewService, userData, sharedCollectionService
         );
-
-        try {
-            java.net.URL url = new java.net.URL("https://api.telegram.org");
-            java.net.HttpURLConnection connection =
-                    (java.net.HttpURLConnection) url.openConnection();
-
-            connection.setConnectTimeout(10000);
-            connection.setReadTimeout(10000);
-
-            System.out.println("Telegram API status: " + connection.getResponseCode());
-
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
 
         botsApplication.registerBot(botToken, bot);
         log.info("bot started");

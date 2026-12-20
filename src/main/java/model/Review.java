@@ -26,6 +26,6 @@ public class Review {
     public String getMovieTitle() { return movieTitle; }
     public int getRating() { return rating; }
     public String getComment() { return comment; }
-    public String getRateDate() { return rateDate; }
+
 }
 

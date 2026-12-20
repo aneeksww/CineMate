@@ -1,6 +1,5 @@
 package repository;
 
-import api.ExternalMovieApi;
 import database.DBConnection;
 import model.ApiMovie;
 import model.Movie;
@@ -18,12 +17,10 @@ public class SqliteMovieRepository implements IMovieRepository {
     private static final Logger log = LoggerFactory.getLogger(SqliteMovieRepository.class);
 
     private final DBConnection dbConnection;
-    private final ExternalMovieApi externalMovieApi;
     private final Map<String, String> genreMapping;
 
-    public SqliteMovieRepository(DBConnection dbConnection, ExternalMovieApi externalMovieApi) {
+    public SqliteMovieRepository(DBConnection dbConnection) {
         this.dbConnection = dbConnection;
-        this.externalMovieApi = externalMovieApi;
         this.genreMapping = initializeGenreMapping();
     }
 
@@ -322,43 +319,63 @@ public class SqliteMovieRepository implements IMovieRepository {
     }
 
     private double parseRating(String rating) {
-        if (rating == null || rating.equals("N/A")) {
+        if (rating == null || rating.isBlank() || rating.equalsIgnoreCase("N/A")) {
             return 0.0;
         }
+
         try {
-            return Double.parseDouble(rating);
+            return Double.parseDouble(rating.trim());
         } catch (NumberFormatException e) {
             return 0.0;
         }
     }
 
-    private void saveMovieGenres(Connection conn, int movieId, String apiGenres) throws SQLException {
+    private void saveMovieGenres(Connection conn, int movieId, String apiGenres)
+            throws SQLException {
+
         if (apiGenres == null || apiGenres.isBlank()) {
             return;
         }
-        String[] genres = apiGenres.split(", ");
 
-        String sql = "SELECT id FROM genres WHERE name = ?";
-        String insertSql = "INSERT OR IGNORE INTO movie_genres (movie_id, genre_id) VALUES (?, ?)";
+        List<String> russianGenres = new ArrayList<>();
 
-        for (String apiGenre : genres) {
-            String russianGenre = genreMapping.get(apiGenre);
-            if (russianGenre == null) {
-                continue;
+        for (String apiGenre : apiGenres.split(",")) {
+            String russianGenre = genreMapping.get(apiGenre.trim());
+
+            if (russianGenre != null && !russianGenres.contains(russianGenre)) {
+                russianGenres.add(russianGenre);
+            }
+        }
+
+        if (russianGenres.isEmpty()) {
+            return;
+        }
+
+        String placeholders = String.join(", ",
+                java.util.Collections.nCopies(russianGenres.size(), "?"));
+
+        String selectSql = "SELECT id FROM genres WHERE name IN (" + placeholders + ")";
+        String insertSql = """
+            INSERT OR IGNORE INTO movie_genres (movie_id, genre_id)
+            VALUES (?, ?)
+            """;
+
+        try (PreparedStatement selectStmt = conn.prepareStatement(selectSql)) {
+
+            for (int i = 0; i < russianGenres.size(); i++) {
+                selectStmt.setString(i + 1, russianGenres.get(i));
             }
 
-            try (PreparedStatement selectStmt = conn.prepareStatement(sql)) {
-                selectStmt.setString(1, russianGenre);
-                try (ResultSet rs = selectStmt.executeQuery()) {
-                    if (rs.next()) {
-                        int genreId = rs.getInt("id");
-                        try (PreparedStatement insertStmt = conn.prepareStatement(insertSql)) {
-                            insertStmt.setInt(1, movieId);
-                            insertStmt.setInt(2, genreId);
-                            insertStmt.executeUpdate();
-                        }
-                    }
+            try (ResultSet rs = selectStmt.executeQuery();
+                 PreparedStatement insertStmt = conn.prepareStatement(insertSql)) {
+
+                while (rs.next()) {
+                    insertStmt.setInt(1, movieId);
+                    insertStmt.setInt(2, rs.getInt("id"));
+                    insertStmt.addBatch();
                 }
+
+                insertStmt.executeBatch();
             }
         }
     }

@@ -1,187 +1,105 @@
+
 package service;
 
 import api.ExternalMovieApi;
-import database.DBConnection;
 import model.ApiMovie;
+import model.Movie;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.junit.jupiter.MockitoSettings;
-import org.mockito.quality.Strictness;
+import repository.IMovieRepository;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
+import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-@MockitoSettings(strictness = Strictness.LENIENT)
 class MovieServiceTest {
 
     @Mock
-    private DBConnection mockDbConnection;
+    private IMovieRepository mockMovieRepository;
 
     @Mock
     private ExternalMovieApi mockExternalApi;
 
-    @Mock
-    private Connection mockConnection;
-
-    @Mock
-    private PreparedStatement mockStatement;
-
-    @Mock
-    private ResultSet mockResultSet;
-
     private MovieService createService() {
-        return new MovieService(mockDbConnection, mockExternalApi);
+        return new MovieService(mockMovieRepository, mockExternalApi);
     }
 
     // ---------- getBaseMovies ----------
 
     @Test
-    void testGetBaseMoviesReturnsFormattedList() throws SQLException {
+    void testGetBaseMovies_DelegatesToRepository() {
         MovieService service = createService();
-
-        when(mockDbConnection.getConnection()).thenReturn(mockConnection);
-        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
-        when(mockStatement.executeQuery()).thenReturn(mockResultSet);
-
-        when(mockResultSet.next()).thenReturn(true, true, false);
-        when(mockResultSet.getInt("id")).thenReturn(1, 2);
-        when(mockResultSet.getString("title")).thenReturn("Матрица", "Начало");
-        when(mockResultSet.getString("genre")).thenReturn("Фантастика", "Триллер");
+        when(mockMovieRepository.getBaseMovies()).thenReturn("Культовая база:");
 
         String result = service.getBaseMovies();
 
-        assertNotNull(result);
-        assertTrue(result.startsWith("Культовая база:"));
-        assertTrue(result.contains("• Матрица (Фантастика)"));
-        assertTrue(result.contains("• Начало (Триллер)"));
-        verify(mockDbConnection, times(1)).getConnection();
-    }
-
-    @Test
-    void testGetBaseMovies_WhenDbIsEmpty_ReturnsEmptyMessage() throws SQLException {
-        MovieService service = createService();
-
-        when(mockDbConnection.getConnection()).thenReturn(mockConnection);
-        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
-        when(mockStatement.executeQuery()).thenReturn(mockResultSet);
-        when(mockResultSet.next()).thenReturn(false);
-
-        String result = service.getBaseMovies();
-
-        assertEquals("База фильмов пуста.", result);
-    }
-
-    @Test
-    void testGetBaseMovies_WhenSqlError_ReturnsErrorMessage() throws SQLException {
-        MovieService service = createService();
-
-        when(mockDbConnection.getConnection()).thenThrow(new SQLException("Database error"));
-
-        String result = service.getBaseMovies();
-
-        assertEquals("Ошибка при получении базы фильмов.", result);
+        assertEquals("Культовая база:", result);
+        verify(mockMovieRepository).getBaseMovies();
     }
 
     // ---------- getGenres ----------
 
     @Test
-    void testGetGenresReturnsOrderedMap() throws SQLException {
+    void testGetGenres_DelegatesToRepository() {
         MovieService service = createService();
+        Map<Integer, String> expected = Map.of(1, "Боевик", 2, "Комедия");
+        when(mockMovieRepository.getGenres()).thenReturn(expected);
 
-        when(mockDbConnection.getConnection()).thenReturn(mockConnection);
-        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
-        when(mockStatement.executeQuery()).thenReturn(mockResultSet);
+        Map<Integer, String> result = service.getGenres();
 
-        when(mockResultSet.next()).thenReturn(true, true, false);
-        when(mockResultSet.getInt("id")).thenReturn(1, 2);
-        when(mockResultSet.getString("name")).thenReturn("Боевик", "Комедия");
-
-        Map<Integer, String> genres = service.getGenres();
-
-        assertEquals(2, genres.size());
-        assertEquals("Боевик", genres.get(1));
-        assertEquals("Комедия", genres.get(2));
-    }
-
-    @Test
-    void testGetGenres_WhenSqlError_ReturnsEmptyMap() throws SQLException {
-        MovieService service = createService();
-        when(mockDbConnection.getConnection()).thenThrow(new SQLException("boom"));
-
-        Map<Integer, String> genres = service.getGenres();
-
-        assertTrue(genres.isEmpty());
+        assertEquals(expected, result);
+        verify(mockMovieRepository).getGenres();
     }
 
     // ---------- addMovie ----------
 
     @Test
-    void testAddMovie_ReturnsSuccessAndPassesParameters() throws SQLException {
+    void testAddMovie_DelegatesToRepository() {
         MovieService service = createService();
-
-        when(mockDbConnection.getConnection()).thenReturn(mockConnection);
-        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
-        when(mockStatement.executeUpdate()).thenReturn(1);
+        when(mockMovieRepository.addMovie(42L, 7))
+                .thenReturn("✅ Фильм добавлен в твою подборку!");
 
         String result = service.addMovie(42L, 7);
 
         assertEquals("✅ Фильм добавлен в твою подборку!", result);
-        verify(mockStatement).setLong(1, 42L);
-        verify(mockStatement).setInt(2, 7);
-        verify(mockStatement).executeUpdate();
-    }
-
-    @Test
-    void testAddMovie_WhenSqlError_ReturnsErrorMessage() throws SQLException {
-        MovieService service = createService();
-
-        when(mockDbConnection.getConnection()).thenReturn(mockConnection);
-        when(mockConnection.prepareStatement(anyString())).thenThrow(new SQLException("boom"));
-
-        String result = service.addMovie(1L,  1);
-
-        assertEquals("Ошибка при добавлении фильма!", result);
+        verify(mockMovieRepository).addMovie(42L, 7);
     }
 
     // ---------- getTopMoviesByGenre ----------
 
     @Test
-    void testGetTopMoviesByGenre_ReturnsNumberedList() throws SQLException {
+    void testGetTopMoviesByGenre_ReturnsNumberedList() {
         MovieService service = createService();
 
-        when(mockDbConnection.getConnection()).thenReturn(mockConnection);
-        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
-        when(mockStatement.executeQuery()).thenReturn(mockResultSet);
+        Movie first = mock(Movie.class);
+        when(first.getTitle()).thenReturn("Матрица");
+        when(first.getRating()).thenReturn("8.7");
 
-        when(mockResultSet.next()).thenReturn(true, true, false);
-        when(mockResultSet.getString("title")).thenReturn("Матрица", "Начало");
-        when(mockResultSet.getDouble("imdb_rating")).thenReturn(8.7, 8.8);
+        Movie second = mock(Movie.class);
+        when(second.getTitle()).thenReturn("Начало");
+        when(second.getRating()).thenReturn("8.8");
+
+        when(mockMovieRepository.getTopMoviesByGenreList(4))
+                .thenReturn(List.of(first, second));
 
         String result = service.getTopMoviesByGenre(4);
 
         assertTrue(result.contains("1. Матрица — ⭐ 8.7"));
         assertTrue(result.contains("2. Начало — ⭐ 8.8"));
-        verify(mockStatement).setInt(1, 4);
+        verify(mockMovieRepository).getTopMoviesByGenreList(4);
     }
 
     @Test
-    void testGetTopMoviesByGenre_WhenEmpty_ReturnsEmptyMessage() throws SQLException {
+    void testGetTopMoviesByGenre_WhenEmpty_ReturnsEmptyMessage() {
         MovieService service = createService();
-
-        when(mockDbConnection.getConnection()).thenReturn(mockConnection);
-        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
-        when(mockStatement.executeQuery()).thenReturn(mockResultSet);
-        when(mockResultSet.next()).thenReturn(false);
+        when(mockMovieRepository.getTopMoviesByGenreList(99))
+                .thenReturn(List.of());
 
         String result = service.getTopMoviesByGenre(99);
 
@@ -191,33 +109,30 @@ class MovieServiceTest {
     // ---------- getRandomFromBase ----------
 
     @Test
-    void testGetRandomFromBase_ReturnsMovieDescription() throws SQLException {
+    void testGetRandomFromBase_ReturnsMovieDescription() {
         MovieService service = createService();
 
-        when(mockDbConnection.getConnection()).thenReturn(mockConnection);
-        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
-        when(mockStatement.executeQuery()).thenReturn(mockResultSet);
+        Movie movie = mock(Movie.class);
+        when(movie.getTitle()).thenReturn("Интерстеллар");
+        when(movie.getDesc()).thenReturn("Космос и любовь");
+        when(movie.getRating()).thenReturn("8.7");
 
-        when(mockResultSet.next()).thenReturn(true);
-        when(mockResultSet.getString("title")).thenReturn("Интерстеллар");
-        when(mockResultSet.getString("description")).thenReturn("Космос и любовь");
-        when(mockResultSet.getDouble("imdb_rating")).thenReturn(8.7);
+        when(mockMovieRepository.getRandomFromBaseMovie(4))
+                .thenReturn(movie);
 
         String result = service.getRandomFromBase(4);
 
         assertTrue(result.contains("Интерстеллар"));
         assertTrue(result.contains("Космос и любовь"));
         assertTrue(result.contains("⭐ IMDb: 8.7"));
+        verify(mockMovieRepository).getRandomFromBaseMovie(4);
     }
 
     @Test
-    void testGetRandomFromBase_WhenEmpty_ReturnsEmptyMessage() throws SQLException {
+    void testGetRandomFromBase_WhenEmpty_ReturnsEmptyMessage() {
         MovieService service = createService();
-
-        when(mockDbConnection.getConnection()).thenReturn(mockConnection);
-        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
-        when(mockStatement.executeQuery()).thenReturn(mockResultSet);
-        when(mockResultSet.next()).thenReturn(false);
+        when(mockMovieRepository.getRandomFromBaseMovie(4))
+                .thenReturn(null);
 
         String result = service.getRandomFromBase(4);
 
@@ -229,8 +144,11 @@ class MovieServiceTest {
     @Test
     void testFindMovieByTitle_DelegatesToApi() throws Exception {
         MovieService service = createService();
-        ApiMovie expected = new ApiMovie("tt0133093", "The Matrix", "1999",
-                "Action, Sci-Fi", "Neo", "8.7");
+        ApiMovie expected = new ApiMovie(
+                "tt0133093", "The Matrix", "1999",
+                "Action, Sci-Fi", "Neo", "8.7"
+        );
+
         when(mockExternalApi.searchMovie("Matrix")).thenReturn(expected);
 
         ApiMovie actual = service.findMovieByTitle("Matrix");
@@ -242,100 +160,86 @@ class MovieServiceTest {
     @Test
     void testFindMovieByTitle_WhenApiThrows_ReturnsNull() throws Exception {
         MovieService service = createService();
-        when(mockExternalApi.searchMovie("Matrix")).thenThrow(new IllegalStateException("network"));
+        when(mockExternalApi.searchMovie("Matrix"))
+                .thenThrow(new IOException("network"));
 
         ApiMovie actual = service.findMovieByTitle("Matrix");
 
         assertNull(actual);
     }
 
-    // ---------- saveMovie + parseRating ----------
+    @Test
+    void testFindMovieByTitle_WhenInterrupted_ReturnsNullAndRestoresInterrupt()
+            throws Exception {
+        MovieService service = createService();
+        when(mockExternalApi.searchMovie("Matrix"))
+                .thenThrow(new InterruptedException("interrupted"));
+
+        ApiMovie actual = service.findMovieByTitle("Matrix");
+
+        assertNull(actual);
+        assertTrue(Thread.currentThread().isInterrupted());
+
+        // Сбрасываем флаг, чтобы он не влиял на следующие тесты.
+        Thread.interrupted();
+    }
+
+    // ---------- saveMovie ----------
 
     @Test
-    void testSaveMovie_SavesMovieAndGenresAndParsesRating() throws SQLException {
+    void testSaveMovie_DelegatesToRepository() {
         MovieService service = createService();
-
         ApiMovie apiMovie = new ApiMovie(
-                "tt0133093",
-                "The Matrix",
-                "1999",
-                "Action, Sci-Fi",
-                "Neo learns the truth",
-                "8.7"
+                "tt0133093", "The Matrix", "1999",
+                "Action, Sci-Fi", "Neo", "8.7"
         );
 
-        when(mockDbConnection.getConnection()).thenReturn(mockConnection);
-        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
-        when(mockStatement.executeUpdate()).thenReturn(1);
-        when(mockStatement.executeQuery()).thenReturn(mockResultSet);
+        when(mockMovieRepository.saveMovie(apiMovie)).thenReturn(10);
 
-        // Первый next() — SELECT id FROM movies (movieId = 10)
-        // Далее для каждого жанра (Action, Sci-Fi) — SELECT id FROM genres (genreId = 1 / 4)
-        when(mockResultSet.next()).thenReturn(true, true, true);
-        when(mockResultSet.getInt("id")).thenReturn(10, 1, 4);
+        int result = service.saveMovie(apiMovie);
 
-        int movieId = service.saveMovie(apiMovie);
-
-        assertEquals(10, movieId);
-
-        // Проверяем, что INSERT фильма получил корректный рейтинг 8.7
-        verify(mockStatement).setDouble(3, 8.7);
-        verify(mockStatement).setString(1, "The Matrix");
-        verify(mockStatement).setString(2, "Neo learns the truth");
-        verify(mockStatement).setString(4, "tt0133093");
-
-        // Коммит был
-        verify(mockConnection).commit();
-        verify(mockConnection, never()).rollback();
+        assertEquals(10, result);
+        verify(mockMovieRepository).saveMovie(apiMovie);
     }
 
     @Test
-    void testSaveMovie_WithNaRating_TreatsAsZero() throws SQLException {
+    void testSaveMovie_WithNullMovie_DelegatesToRepository() {
         MovieService service = createService();
+        when(mockMovieRepository.saveMovie(null)).thenReturn(-1);
 
-        ApiMovie apiMovie = new ApiMovie("tt0001", "No Rating", "2000",
-                "Drama", "desc", "N/A");
+        int result = service.saveMovie(null);
 
-        when(mockDbConnection.getConnection()).thenReturn(mockConnection);
-        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
-        when(mockStatement.executeUpdate()).thenReturn(1);
-        when(mockStatement.executeQuery()).thenReturn(mockResultSet);
+        assertEquals(-1, result);
+        verify(mockMovieRepository).saveMovie(null);
+    }
 
-        when(mockResultSet.next()).thenReturn(true, true); // movie id + 1 genre
-        when(mockResultSet.getInt("id")).thenReturn(5, 3);
+    // ---------- import status ----------
 
-        int movieId = service.saveMovie(apiMovie);
+    @Test
+    void testIsBaseEmpty_DelegatesToRepository() {
+        MovieService service = createService();
+        when(mockMovieRepository.isBaseEmpty()).thenReturn(true);
 
-        assertEquals(5, movieId);
-        verify(mockStatement).setDouble(3, 0.0);
+        assertTrue(service.isBaseEmpty());
+        verify(mockMovieRepository).isBaseEmpty();
     }
 
     @Test
-    void testSaveMovie_WithNullMovie_ReturnsMinusOne() {
+    void testIsPopularMoviesImportCompleted_DelegatesToRepository() {
         MovieService service = createService();
+        when(mockMovieRepository.isPopularMoviesImportCompleted())
+                .thenReturn(true);
 
-        int movieId = service.saveMovie(null);
-
-        assertEquals(-1, movieId);
+        assertTrue(service.isPopularMoviesImportCompleted());
+        verify(mockMovieRepository).isPopularMoviesImportCompleted();
     }
 
     @Test
-    void testSaveMovie_WhenMovieNotSelected_RollsBackAndReturnsMinusOne() throws SQLException {
+    void testMarkPopularMoviesImportCompleted_DelegatesToRepository() {
         MovieService service = createService();
 
-        ApiMovie apiMovie = new ApiMovie("tt9999", "Broken", "2020",
-                "Drama", "desc", "7.0");
+        service.markPopularMoviesImportCompleted();
 
-        when(mockDbConnection.getConnection()).thenReturn(mockConnection);
-        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
-        when(mockStatement.executeUpdate()).thenReturn(1);
-        when(mockStatement.executeQuery()).thenReturn(mockResultSet);
-        when(mockResultSet.next()).thenReturn(false); // SELECT id вернул пусто
-
-        int movieId = service.saveMovie(apiMovie);
-
-        assertEquals(-1, movieId);
-        verify(mockConnection).rollback();
-        verify(mockConnection, never()).commit();
+        verify(mockMovieRepository).markPopularMoviesImportCompleted();
     }
 }
