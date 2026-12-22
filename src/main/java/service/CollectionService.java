@@ -1,15 +1,10 @@
 
 package service;
 
-import database.DBConnection;
 import model.Movie;
+import repository.IMovieRepository;
 import util.HtmlUtils;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.List;
 
 import org.slf4j.Logger;
@@ -17,39 +12,19 @@ import org.slf4j.LoggerFactory;
 
 public class CollectionService {
 
-    private static final Logger logger = LoggerFactory.getLogger(CollectionService.class);
-    private final DBConnection dbConnection;
+    private static final Logger logger =
+            LoggerFactory.getLogger(CollectionService.class);
 
-    public CollectionService(DBConnection dbConnection) {
-        this.dbConnection = dbConnection;
+    private final IMovieRepository movieRepository;
+
+    public CollectionService(IMovieRepository movieRepository) {
+        this.movieRepository = movieRepository;
     }
 
     public String getUserMovies(long userId) {
-        String sql = "SELECT m.id, m.title, m.description, m.imdb_rating " +
-                "FROM movies m " +
-                "JOIN user_movies um ON um.movie_id = m.id " +
-                "WHERE um.tg_id = ?";
+        List<Movie> movies = movieRepository.getUserMovies(userId);
 
-        List<Movie> movies = new ArrayList<>();
-
-        try (Connection connection = dbConnection.getConnection();
-             PreparedStatement stmt = connection.prepareStatement(sql)) {
-
-            stmt.setLong(1, userId);
-            try (ResultSet rs = stmt.executeQuery()) {
-                while (rs.next()) {
-                    movies.add(new Movie(
-                            rs.getInt("id"),
-                            rs.getString("title"),
-                            "Неизвестно",
-                            rs.getString("description"),
-                            String.valueOf(rs.getDouble("imdb_rating"))
-                    ));
-                }
-            }
-
-        } catch (SQLException e) {
-            logger.error("Ошибка при получении подборки", e);
+        if (movies == null) {
             return "Подборка не найдена";
         }
 
@@ -58,87 +33,42 @@ public class CollectionService {
         }
 
         StringBuilder sb = new StringBuilder("Ваша подборка:\n\n");
-        for (Movie m : movies) {
-            sb.append("🎬 ").append(HtmlUtils.escape(m.getTitle()))
-                    .append(" — ⭐ ").append(m.getRating()).append("\n");
+
+        for (Movie movie : movies) {
+            sb.append("🎬 ")
+                    .append(HtmlUtils.escape(movie.getTitle()))
+                    .append(" — ⭐ ")
+                    .append(movie.getRating())
+                    .append("\n");
         }
+
         return sb.toString();
     }
 
     public String getRandomFromUser(long userId) {
-        String sql = "SELECT m.title, m.description, m.imdb_rating " +
-                "FROM movies m " +
-                "JOIN user_movies um ON um.movie_id = m.id " +
-                "WHERE um.tg_id = ? " +
-                "ORDER BY RANDOM() LIMIT 1";
+        Movie movie = movieRepository.getRandomFromUser(userId);
 
-        try (Connection connection = dbConnection.getConnection();
-             PreparedStatement stmt = connection.prepareStatement(sql)) {
-
-            stmt.setLong(1, userId);
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    return "🎬 " + HtmlUtils.escape(rs.getString("title")) + "\n\n" +
-                            HtmlUtils.escape(rs.getString("description")) + "\n\n" +
-                            "⭐ IMDb: " + rs.getDouble("imdb_rating");
-                }
-            }
-
-        } catch (SQLException e) {
-            logger.error("Ошибка при выборе случайного фильма", e);
-            return "Случайный фильм не найден";
+        if (movie == null) {
+            return "В вашей подборке нет фильмов.";
         }
-        return "В вашей подборке нет фильмов.";
+
+        return "🎬 " + HtmlUtils.escape(movie.getTitle()) + "\n\n"
+                + HtmlUtils.escape(movie.getDesc()) + "\n\n"
+                + "⭐ IMDb: " + movie.getRating();
     }
 
     public String deleteFromUserCollection(long userId, int movieId) {
-        String sql = "DELETE FROM user_movies WHERE tg_id = ? AND movie_id = ?";
+        boolean deleted =
+                movieRepository.deleteFromUserCollection(userId, movieId);
 
-        try (Connection connection = dbConnection.getConnection();
-             PreparedStatement stmt = connection.prepareStatement(sql)) {
-
-            stmt.setLong(1, userId);
-            stmt.setInt(2, movieId);
-
-            int rows = stmt.executeUpdate();
-            if (rows > 0) {
-                return "Фильм удален из подборки.";
-            } else {
-                return "Фильм не найден в подборке.";
-            }
-
-        } catch (SQLException e) {
-            logger.error("Ошибка при удалении фильма", e);
-            return "Фильм не удален";
+        if (deleted) {
+            return "Фильм удален из подборки.";
         }
+
+        return "Фильм не найден в подборке.";
     }
 
     public List<Movie> getUserMoviesList(long userId) {
-        String sql = "SELECT m.id, m.title, m.description, m.imdb_rating " +
-                "FROM movies m " +
-                "JOIN user_movies um ON um.movie_id = m.id " +
-                "WHERE um.tg_id = ?";
-
-        List<Movie> movies = new ArrayList<>();
-
-        try (Connection connection = dbConnection.getConnection();
-             PreparedStatement stmt = connection.prepareStatement(sql)) {
-
-            stmt.setLong(1, userId);
-            try (ResultSet rs = stmt.executeQuery()) {
-                while (rs.next()) {
-                    movies.add(new Movie(
-                            rs.getInt("id"),
-                            rs.getString("title"),
-                            "Неизвестно",
-                            rs.getString("description"),
-                            String.valueOf(rs.getDouble("imdb_rating"))
-                    ));
-                }
-            }
-        } catch (SQLException e) {
-            logger.error("Ошибка при получении списка фильмов", e);
-        }
-        return movies;
+        return movieRepository.getUserMovies(userId);
     }
 }

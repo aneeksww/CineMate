@@ -13,6 +13,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+
 public class SqliteMovieRepository implements IMovieRepository {
 
     private static final Logger log = LoggerFactory.getLogger(SqliteMovieRepository.class);
@@ -305,41 +310,46 @@ public class SqliteMovieRepository implements IMovieRepository {
             return;
         }
 
-        // Разделяем жанры по запятой, независимо от количества пробелов.
         String[] genres = apiGenres.split("\\s*,\\s*");
+        List<String> russianGenres = new ArrayList<>();
 
-        String selectSql = "SELECT id FROM genres WHERE name = ?";
-        String insertSql = """
-                INSERT OR IGNORE INTO movie_genres (movie_id, genre_id)
-                VALUES (?, ?)
-                """;
+        for (String apiGenre : genres) {
+            String russianGenre = genreMapping.get(apiGenre.trim());
+
+            if (russianGenre != null && !russianGenres.contains(russianGenre)) {
+                russianGenres.add(russianGenre);
+            }
+        }
+
+        if (russianGenres.isEmpty()) {
+            return;
+        }
+
+        String placeholders = String.join(
+                ",",
+                java.util.Collections.nCopies(russianGenres.size(), "?")
+        );
+
+        String selectSql = "SELECT id FROM genres WHERE name IN (" + placeholders + ")";
 
         List<Integer> genreIds = new ArrayList<>();
 
         try (PreparedStatement selectStmt = conn.prepareStatement(selectSql)) {
-            for (String apiGenre : genres) {
-                apiGenre = apiGenre.trim();
+            for (int i = 0; i < russianGenres.size(); i++) {
+                selectStmt.setString(i + 1, russianGenres.get(i));
+            }
 
-                // Пропускаем пустые значения.
-                if (apiGenre.isEmpty()) {
-                    continue;
-                }
-
-                String russianGenre = genreMapping.get(apiGenre);
-
-                if (russianGenre == null) {
-                    continue;
-                }
-
-                selectStmt.setString(1, russianGenre);
-
-                try (ResultSet rs = selectStmt.executeQuery()) {
-                    if (rs.next()) {
-                        genreIds.add(rs.getInt("id"));
-                    }
+            try (ResultSet rs = selectStmt.executeQuery()) {
+                while (rs.next()) {
+                    genreIds.add(rs.getInt("id"));
                 }
             }
         }
+
+        String insertSql = """
+            INSERT OR IGNORE INTO movie_genres (movie_id, genre_id)
+            VALUES (?, ?)
+            """;
 
         try (PreparedStatement insertStmt = conn.prepareStatement(insertSql)) {
             for (int genreId : genreIds) {
@@ -349,6 +359,97 @@ public class SqliteMovieRepository implements IMovieRepository {
             }
 
             insertStmt.executeBatch();
+        }
+    }
+
+    @Override
+    public List<Movie> getUserMovies(long userId) {
+        String sql = """
+            SELECT m.id, m.title, m.description, m.imdb_rating
+            FROM movies m
+            JOIN user_movies um ON um.movie_id = m.id
+            WHERE um.tg_id = ?
+            """;
+
+        List<Movie> movies = new ArrayList<>();
+
+        try (Connection conn = dbConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setLong(1, userId);
+
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    movies.add(new Movie(
+                            rs.getInt("id"),
+                            rs.getString("title"),
+                            "Неизвестно",
+                            rs.getString("description"),
+                            String.valueOf(rs.getDouble("imdb_rating"))
+                    ));
+                }
+            }
+
+        } catch (SQLException e) {
+            log.error("Ошибка при получении личной подборки", e);
+        }
+
+        return movies;
+    }
+
+    @Override
+    public Movie getRandomFromUser(long userId) {
+        String sql = """
+            SELECT m.id, m.title, m.description, m.imdb_rating
+            FROM movies m
+            JOIN user_movies um ON um.movie_id = m.id
+            WHERE um.tg_id = ?
+            ORDER BY RANDOM()
+            LIMIT 1
+            """;
+
+        try (Connection conn = dbConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setLong(1, userId);
+
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (rs.next()) {
+                    return new Movie(
+                            rs.getInt("id"),
+                            rs.getString("title"),
+                            "Неизвестно",
+                            rs.getString("description"),
+                            String.valueOf(rs.getDouble("imdb_rating"))
+                    );
+                }
+            }
+
+        } catch (SQLException e) {
+            log.error("Ошибка при выборе случайного фильма", e);
+        }
+
+        return null;
+    }
+
+    @Override
+    public boolean deleteFromUserCollection(long userId, int movieId) {
+        String sql = """
+            DELETE FROM user_movies
+            WHERE tg_id = ? AND movie_id = ?
+            """;
+
+        try (Connection conn = dbConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setLong(1, userId);
+            stmt.setInt(2, movieId);
+
+            return stmt.executeUpdate() > 0;
+
+        } catch (SQLException e) {
+            log.error("Ошибка при удалении фильма из подборки", e);
+            return false;
         }
     }
 }

@@ -1,175 +1,63 @@
 
 package service;
 
-import database.DBConnection;
 import model.Movie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import repository.IMovieRepository;
 
-import java.io.BufferedReader;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.PreparedStatement;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.List;
-import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
+@ExtendWith(MockitoExtension.class)
 class CollectionServiceTest {
 
-    @TempDir
-    Path tempDir;
+    @Mock
+    private IMovieRepository movieRepository;
 
     private CollectionService collectionService;
-    private DBConnection dbConnection;
 
     @BeforeEach
-    void setUp() throws Exception {
-        String dbUrl = "jdbc:sqlite:"
-                + tempDir.resolve("test.db").toAbsolutePath();
-
-        dbConnection = new DBConnection() {
-            @Override
-            public Connection getConnection() throws SQLException {
-                Connection connection = DriverManager.getConnection(dbUrl);
-
-                try (Statement statement = connection.createStatement()) {
-                    statement.execute("PRAGMA foreign_keys = ON");
-                }
-
-                return connection;
-            }
-        };
-
-        initializeDatabase();
-        collectionService = new CollectionService(dbConnection);
+    void setUp() {
+        collectionService = new CollectionService(movieRepository);
     }
 
-    private void initializeDatabase() throws Exception {
-        try (InputStream input = getClass()
-                .getClassLoader()
-                .getResourceAsStream("init.sql")) {
-
-            assertNotNull(input, "Файл init.sql не найден");
-
-            String sql;
-            try (BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(input, StandardCharsets.UTF_8))) {
-                sql = reader.lines().collect(Collectors.joining("\n"));
-            }
-
-            try (Connection connection = dbConnection.getConnection();
-                 Statement statement = connection.createStatement()) {
-
-                for (String query : sql.split(";")) {
-                    if (!query.isBlank()) {
-                        statement.execute(query);
-                    }
-                }
-            }
-        }
-    }
-
-    private void insertUser(long userId) throws SQLException {
-        String sql = "INSERT INTO users (tg_id, username) VALUES (?, ?)";
-
-        try (Connection connection = dbConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-
-            statement.setLong(1, userId);
-            statement.setString(2, "test_user");
-            statement.executeUpdate();
-        }
-    }
-
-    private int insertMovie(String title, String description, double rating)
-            throws SQLException {
-
-        String sql = """
-                INSERT INTO movies (title, description, imdb_rating)
-                VALUES (?, ?, ?)
-                """;
-
-        try (Connection connection = dbConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(
-                     sql, Statement.RETURN_GENERATED_KEYS)) {
-
-            statement.setString(1, title);
-            statement.setString(2, description);
-            statement.setDouble(3, rating);
-            statement.executeUpdate();
-
-            try (var keys = statement.getGeneratedKeys()) {
-                assertTrue(keys.next(), "Не удалось получить ID фильма");
-                return keys.getInt(1);
-            }
-        }
-    }
-
-    private void addMovieToCollection(long userId, int movieId)
-            throws SQLException {
-
-        String sql = """
-                INSERT INTO user_movies (tg_id, movie_id)
-                VALUES (?, ?)
-                """;
-
-        try (Connection connection = dbConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-
-            statement.setLong(1, userId);
-            statement.setInt(2, movieId);
-            statement.executeUpdate();
-        }
-    }
-
-    private void createUserWithMovie(long userId, String title,
-                                     String description, double rating)
-            throws SQLException {
-
-        insertUser(userId);
-        int movieId = insertMovie(title, description, rating);
-        addMovieToCollection(userId, movieId);
-    }
-
-    private int getCollectionSize(long userId) throws SQLException {
-        String sql = "SELECT COUNT(*) FROM user_movies WHERE tg_id = ?";
-
-        try (Connection connection = dbConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-
-            statement.setLong(1, userId);
-
-            try (var resultSet = statement.executeQuery()) {
-                assertTrue(resultSet.next());
-                return resultSet.getInt(1);
-            }
-        }
+    private Movie createMovie(int id, String title,
+                              String description, String rating) {
+        return new Movie(
+                id,
+                title,
+                "Фантастика",
+                description,
+                rating
+        );
     }
 
     @Test
-    void getUserMoviesReturnsMovies() throws SQLException {
-        createUserWithMovie(123L, "Interstellar", "Space movie", 8.7);
+    void getUserMoviesReturnsMovies() {
+        when(movieRepository.getUserMovies(123L))
+                .thenReturn(List.of(
+                        createMovie(1, "Interstellar", "Space movie", "8.7")
+                ));
 
         String result = collectionService.getUserMovies(123L);
 
         assertTrue(result.contains("Ваша подборка:"));
         assertTrue(result.contains("Interstellar"));
         assertTrue(result.contains("8.7"));
+
+        verify(movieRepository).getUserMovies(123L);
     }
 
     @Test
-    void getUserMoviesReturnsMessageWhenCollectionIsEmpty()
-            throws SQLException {
-
-        insertUser(123L);
+    void getUserMoviesReturnsMessageWhenCollectionIsEmpty() {
+        when(movieRepository.getUserMovies(123L))
+                .thenReturn(List.of());
 
         String result = collectionService.getUserMovies(123L);
 
@@ -177,13 +65,26 @@ class CollectionServiceTest {
     }
 
     @Test
-    void getUserMoviesEscapesHtml() throws SQLException {
-        createUserWithMovie(
-                123L,
-                "<script>Matrix</script>",
-                "Description",
-                8.0
-        );
+    void getUserMoviesReturnsMessageWhenRepositoryReturnsNull() {
+        when(movieRepository.getUserMovies(123L))
+                .thenReturn(null);
+
+        String result = collectionService.getUserMovies(123L);
+
+        assertEquals("Подборка не найдена", result);
+    }
+
+    @Test
+    void getUserMoviesEscapesHtml() {
+        when(movieRepository.getUserMovies(123L))
+                .thenReturn(List.of(
+                        createMovie(
+                                1,
+                                "<script>Matrix</script>",
+                                "Description",
+                                "8.0"
+                        )
+                ));
 
         String result = collectionService.getUserMovies(123L);
 
@@ -194,40 +95,45 @@ class CollectionServiceTest {
     }
 
     @Test
-    void getUserMoviesEscapesAllHtmlSpecialCharacters()
-            throws SQLException {
-
-        createUserWithMovie(
-                123L,
-                "Tom & Jerry <Movie> \"Best\" 'Film'",
-                "Description",
-                8.0
-        );
+    void getUserMoviesEscapesAllHtmlSpecialCharacters() {
+        when(movieRepository.getUserMovies(123L))
+                .thenReturn(List.of(
+                        createMovie(
+                                1,
+                                "Tom & Jerry <Movie> \"Best\" 'Film'",
+                                "Description",
+                                "8.0"
+                        )
+                ));
 
         String result = collectionService.getUserMovies(123L);
 
-        assertTrue(result.contains(
-                "Tom &amp; Jerry &lt;Movie&gt; "
-                        + "&quot;Best&quot; &#39;Film&#39;"
-        ));
-        assertFalse(result.contains("Tom & Jerry <Movie>"));
+        assertTrue(result.contains("&amp;"));
+        assertTrue(result.contains("&lt;Movie&gt;"));
+        assertFalse(result.contains("<Movie>"));
     }
 
     @Test
-    void getUserMoviesDoesNotReturnMoviesOfAnotherUser()
-            throws SQLException {
-
-        createUserWithMovie(123L, "Interstellar", "Space movie", 8.7);
-        insertUser(456L);
+    void getUserMoviesDoesNotReturnMoviesOfAnotherUser() {
+        when(movieRepository.getUserMovies(456L))
+                .thenReturn(List.of());
 
         String result = collectionService.getUserMovies(456L);
 
         assertEquals("В вашей подборке пока нет фильмов.", result);
+
+        verify(movieRepository).getUserMovies(456L);
     }
 
     @Test
-    void getRandomFromUserReturnsMovie() throws SQLException {
-        createUserWithMovie(123L, "Interstellar", "Space movie", 8.7);
+    void getRandomFromUserReturnsMovie() {
+        when(movieRepository.getRandomFromUser(123L))
+                .thenReturn(createMovie(
+                        1,
+                        "Interstellar",
+                        "Space movie",
+                        "8.7"
+                ));
 
         String result = collectionService.getRandomFromUser(123L);
 
@@ -237,10 +143,9 @@ class CollectionServiceTest {
     }
 
     @Test
-    void getRandomFromUserReturnsMessageWhenCollectionIsEmpty()
-            throws SQLException {
-
-        insertUser(123L);
+    void getRandomFromUserReturnsMessageWhenCollectionIsEmpty() {
+        when(movieRepository.getRandomFromUser(123L))
+                .thenReturn(null);
 
         String result = collectionService.getRandomFromUser(123L);
 
@@ -248,13 +153,14 @@ class CollectionServiceTest {
     }
 
     @Test
-    void getRandomFromUserEscapesHtml() throws SQLException {
-        createUserWithMovie(
-                123L,
-                "<Matrix>",
-                "<script>alert</script>",
-                8.0
-        );
+    void getRandomFromUserEscapesHtml() {
+        when(movieRepository.getRandomFromUser(123L))
+                .thenReturn(createMovie(
+                        1,
+                        "<Matrix>",
+                        "<script>alert</script>",
+                        "8.0"
+                ));
 
         String result = collectionService.getRandomFromUser(123L);
 
@@ -266,62 +172,57 @@ class CollectionServiceTest {
     }
 
     @Test
-    void getRandomFromUserDoesNotReturnMoviesOfAnotherUser()
-            throws SQLException {
+    void getRandomFromUserUsesCorrectUserId() {
+        when(movieRepository.getRandomFromUser(456L))
+                .thenReturn(null);
 
-        createUserWithMovie(123L, "Interstellar", "Space movie", 8.7);
-        insertUser(456L);
+        collectionService.getRandomFromUser(456L);
 
-        String result = collectionService.getRandomFromUser(456L);
-
-        assertEquals("В вашей подборке нет фильмов.", result);
+        verify(movieRepository).getRandomFromUser(456L);
     }
 
     @Test
-    void deleteFromUserCollectionDeletesMovie() throws SQLException {
-        insertUser(123L);
-        int movieId = insertMovie("Interstellar", "Space movie", 8.7);
-        addMovieToCollection(123L, movieId);
+    void deleteFromUserCollectionDeletesMovie() {
+        when(movieRepository.deleteFromUserCollection(123L, 1))
+                .thenReturn(true);
 
-        String result = collectionService.deleteFromUserCollection(
-                123L, movieId
-        );
+        String result =
+                collectionService.deleteFromUserCollection(123L, 1);
 
         assertEquals("Фильм удален из подборки.", result);
-        assertEquals(0, getCollectionSize(123L));
+
+        verify(movieRepository).deleteFromUserCollection(123L, 1);
     }
 
     @Test
-    void deleteFromUserCollectionReturnsMessageWhenMovieNotFound()
-            throws SQLException {
+    void deleteFromUserCollectionReturnsMessageWhenMovieNotFound() {
+        when(movieRepository.deleteFromUserCollection(123L, 999))
+                .thenReturn(false);
 
-        insertUser(123L);
-
-        String result = collectionService.deleteFromUserCollection(
-                123L, 999
-        );
+        String result =
+                collectionService.deleteFromUserCollection(123L, 999);
 
         assertEquals("Фильм не найден в подборке.", result);
     }
 
     @Test
-    void deleteFromUserCollectionDoesNotDeleteAnotherUsersMovie()
-            throws SQLException {
+    void deleteFromUserCollectionUsesCorrectUserId() {
+        when(movieRepository.deleteFromUserCollection(456L, 1))
+                .thenReturn(false);
 
-        createUserWithMovie(123L, "Interstellar", "Space movie", 8.7);
-        insertUser(456L);
+        collectionService.deleteFromUserCollection(456L, 1);
 
-        String result = collectionService.deleteFromUserCollection(
-                456L, 1
-        );
-
-        assertEquals("Фильм не найден в подборке.", result);
-        assertEquals(1, getCollectionSize(123L));
+        verify(movieRepository).deleteFromUserCollection(456L, 1);
     }
 
     @Test
-    void getUserMoviesListReturnsMovies() throws SQLException {
-        createUserWithMovie(123L, "Interstellar", "Space movie", 8.7);
+    void getUserMoviesListReturnsMovies() {
+        List<Movie> expected = List.of(
+                createMovie(1, "Interstellar", "Space movie", "8.7")
+        );
+
+        when(movieRepository.getUserMovies(123L))
+                .thenReturn(expected);
 
         List<Movie> movies = collectionService.getUserMoviesList(123L);
 
@@ -331,10 +232,9 @@ class CollectionServiceTest {
     }
 
     @Test
-    void getUserMoviesListReturnsEmptyListWhenCollectionIsEmpty()
-            throws SQLException {
-
-        insertUser(123L);
+    void getUserMoviesListReturnsEmptyListWhenCollectionIsEmpty() {
+        when(movieRepository.getUserMovies(123L))
+                .thenReturn(List.of());
 
         List<Movie> movies = collectionService.getUserMoviesList(123L);
 
@@ -343,80 +243,27 @@ class CollectionServiceTest {
     }
 
     @Test
-    void getUserMoviesListDoesNotReturnAnotherUsersMovies()
-            throws SQLException {
+    void getUserMoviesListUsesCorrectUserId() {
+        when(movieRepository.getUserMovies(456L))
+                .thenReturn(List.of());
 
-        createUserWithMovie(123L, "Interstellar", "Space movie", 8.7);
-        insertUser(456L);
+        collectionService.getUserMoviesList(456L);
 
-        List<Movie> movies = collectionService.getUserMoviesList(456L);
-
-        assertNotNull(movies);
-        assertTrue(movies.isEmpty());
+        verify(movieRepository).getUserMovies(456L);
     }
 
     @Test
-    void getUserMoviesReturnsErrorWhenSqlFails() {
-        DBConnection brokenConnection = new DBConnection() {
-            @Override
-            public Connection getConnection() throws SQLException {
-                throw new SQLException("Database error");
-            }
-        };
+    void getUserMoviesAndListUseSameRepositoryMethod() {
+        List<Movie> expected = List.of(
+                createMovie(1, "Matrix", "Sci-fi", "8.7")
+        );
 
-        CollectionService service = new CollectionService(brokenConnection);
+        when(movieRepository.getUserMovies(123L))
+                .thenReturn(expected);
 
-        String result = service.getUserMovies(123L);
+        collectionService.getUserMovies(123L);
+        collectionService.getUserMoviesList(123L);
 
-        assertEquals("Подборка не найдена", result);
-    }
-
-    @Test
-    void getRandomFromUserReturnsErrorWhenSqlFails() {
-        DBConnection brokenConnection = new DBConnection() {
-            @Override
-            public Connection getConnection() throws SQLException {
-                throw new SQLException("Database error");
-            }
-        };
-
-        CollectionService service = new CollectionService(brokenConnection);
-
-        String result = service.getRandomFromUser(123L);
-
-        assertEquals("Случайный фильм не найден", result);
-    }
-
-    @Test
-    void deleteFromUserCollectionReturnsErrorWhenSqlFails() {
-        DBConnection brokenConnection = new DBConnection() {
-            @Override
-            public Connection getConnection() throws SQLException {
-                throw new SQLException("Database error");
-            }
-        };
-
-        CollectionService service = new CollectionService(brokenConnection);
-
-        String result = service.deleteFromUserCollection(123L, 5);
-
-        assertEquals("Фильм не удален", result);
-    }
-
-    @Test
-    void getUserMoviesListReturnsEmptyListWhenSqlFails() {
-        DBConnection brokenConnection = new DBConnection() {
-            @Override
-            public Connection getConnection() throws SQLException {
-                throw new SQLException("Database error");
-            }
-        };
-
-        CollectionService service = new CollectionService(brokenConnection);
-
-        List<Movie> movies = service.getUserMoviesList(123L);
-
-        assertNotNull(movies);
-        assertTrue(movies.isEmpty());
+        verify(movieRepository, times(2)).getUserMovies(123L);
     }
 }

@@ -12,6 +12,7 @@ import java.sql.SQLException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import repository.SqliteMovieRepository;
 import service.*;
 
 public class Main {
@@ -46,8 +47,14 @@ public class Main {
         }
 
         ExternalMovieApi externalMovieApi = new ExternalMovieApi(omdbApiKey);
-        MovieService movieService = new MovieService(dbConnection, externalMovieApi);
-        CollectionService collectionService = new CollectionService(dbConnection);
+        SqliteMovieRepository movieRepository =
+                new SqliteMovieRepository(dbConnection);
+
+        MovieService movieService =
+                new MovieService(movieRepository, externalMovieApi);
+
+        CollectionService collectionService =
+                new CollectionService(movieRepository);
         ReviewService reviewService = new ReviewService(dbConnection);
         SharedCollectionService sharedCollectionService = new SharedCollectionService(dbConnection);
 

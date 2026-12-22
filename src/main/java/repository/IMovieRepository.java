@@ -22,5 +22,9 @@ public interface IMovieRepository {
 
     boolean markPopularMoviesImportCompleted();
 
+    List<Movie> getUserMovies(long userId);
 
+    Movie getRandomFromUser(long userId);
+
+    boolean deleteFromUserCollection(long userId, int movieId);
 }

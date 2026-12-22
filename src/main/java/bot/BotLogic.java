@@ -70,85 +70,25 @@ public class BotLogic {
         }
 
         switch (data) {
-            case "add_movie": {
+            case "add_movie":
                 session(userId).setState(UserSession.State.AWAITING_TITLE);
                 return BotResponse.photo(
                         "images/add_movie.jpg",
                         "📝 <b>Введите название фильма:</b>\n<i>(или /start для отмены)</i>",
                         BotKeyboards.backWithAddKeyboard()
                 );
-            }
 
             case "cancel_add":
             case "cancel_delete":
-            case "cancel_review": {
-                session(userId).clearAll();
-                return BotResponse.photo(
-                        "images/action_cancelled.jpg",
-                        "🚫 Действие отменено.",
-                        BotKeyboards.mainMenu()
-                );
-            }
+            case "cancel_review":
+                return handleCancel(userId);
 
             case "help":
-                return BotResponse.photo(
-                        "images/help.jpg",
-                        getHelpText(),
-                        BotKeyboards.backKeyboard()
-                );
+                return handleHelp();
         }
 
         if ("confirm_add_movie".equals(data)) {
-            UserSession currentSession = session(userId);
-
-            if (currentSession.getState()
-                    != UserSession.State.AWAITING_MOVIE_CONFIRMATION
-                    || currentSession.getTempApiMovie() == null) {
-
-                currentSession.clearAll();
-
-                return BotResponse.photo(
-                        "images/action_cancelled.jpg",
-                        "Сначала найди фильм и подтверди его добавление.",
-                        BotKeyboards.mainMenu()
-                );
-            }
-
-            ApiMovie apiMovie = currentSession.getTempApiMovie();
-
-            SaveMovieResult saveResult = movieService.saveMovie(apiMovie);
-
-            if (saveResult == null || !saveResult.isSuccess()) {
-                return BotResponse.textOnly(
-                        "Не удалось сохранить фильм. Попробуй ещё раз."
-                );
-            }
-
-            int movieId = saveResult.getMovieId();
-
-            AddMovieResult result = movieService.addMovie(userId, movieId);
-
-            currentSession.clearAll();
-
-            if (result == null) {
-                return BotResponse.photo(
-                        "images/welcome.jpg",
-                        "Не удалось добавить фильм. Попробуй ещё раз.",
-                        BotKeyboards.mainMenu()
-                );
-            }
-
-            String message = switch (result) {
-                case ADDED -> "✅ Фильм добавлен в твою подборку!";
-                case ALREADY_EXISTS -> "ℹ️ Этот фильм уже есть в твоей подборке.";
-                case ERROR -> "Не удалось добавить фильм. Попробуй ещё раз.";
-            };
-
-            return BotResponse.photo(
-                    "images/welcome.jpg",
-                    message,
-                    BotKeyboards.mainMenu()
-            );
+            return handleConfirmAddMovie(userId);
         }
 
         UserSession currentSession = session(userId);
@@ -160,6 +100,77 @@ public class BotLogic {
         }
 
         return BotResponse.textOnly("Неизвестная команда.");
+    }
+
+    private BotResponse handleCancel(long userId) {
+        session(userId).clearAll();
+
+        return BotResponse.photo(
+                "images/action_cancelled.jpg",
+                "🚫 Действие отменено.",
+                BotKeyboards.mainMenu()
+        );
+    }
+
+    private BotResponse handleHelp() {
+        return BotResponse.photo(
+                "images/help.jpg",
+                getHelpText(),
+                BotKeyboards.backKeyboard()
+        );
+    }
+
+    private BotResponse handleConfirmAddMovie(long userId) {
+        UserSession currentSession = session(userId);
+
+        if (currentSession.getState()
+                != UserSession.State.AWAITING_MOVIE_CONFIRMATION
+                || currentSession.getTempApiMovie() == null) {
+
+            currentSession.clearAll();
+
+            return BotResponse.photo(
+                    "images/action_cancelled.jpg",
+                    "Сначала найди фильм и подтверди его добавление.",
+                    BotKeyboards.mainMenu()
+            );
+        }
+
+        ApiMovie apiMovie = currentSession.getTempApiMovie();
+
+        SaveMovieResult saveResult = movieService.saveMovie(apiMovie);
+
+        if (saveResult == null || !saveResult.isSuccess()) {
+            return BotResponse.textOnly(
+                    "Не удалось сохранить фильм. Попробуй ещё раз."
+            );
+        }
+
+        int movieId = saveResult.getMovieId();
+
+        AddMovieResult result = movieService.addMovie(userId, movieId);
+
+        currentSession.clearAll();
+
+        if (result == null) {
+            return BotResponse.photo(
+                    "images/welcome.jpg",
+                    "Не удалось добавить фильм. Попробуй ещё раз.",
+                    BotKeyboards.mainMenu()
+            );
+        }
+
+        String message = switch (result) {
+            case ADDED -> "✅ Фильм добавлен в твою подборку!";
+            case ALREADY_EXISTS -> "ℹ️ Этот фильм уже есть в твоей подборке.";
+            case ERROR -> "Не удалось добавить фильм. Попробуй ещё раз.";
+        };
+
+        return BotResponse.photo(
+                "images/welcome.jpg",
+                message,
+                BotKeyboards.mainMenu()
+        );
     }
 
     public BotResponse handleText(long userId, String username, String text) {
