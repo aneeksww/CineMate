@@ -28,12 +28,14 @@ public class BotLogic {
     private final Map<Long, UserSession> sessions = new ConcurrentHashMap<>();
     private final List<ICallbackHandler> handlers;
 
-    public BotLogic(UserData userData,
-                    MovieService movieService,
-                    CollectionService collectionService,
-                    ReviewService reviewService,
-                    SharedCollectionService sharedCollectionService,
-                    String botUsername) {
+    public BotLogic(
+            UserData userData,
+            MovieService movieService,
+            CollectionService collectionService,
+            ReviewService reviewService,
+            SharedCollectionService sharedCollectionService,
+            String botUsername
+    ) {
         this.userData = userData;
         this.movieService = movieService;
         this.collectionService = collectionService;
@@ -61,38 +63,17 @@ public class BotLogic {
             return BotResponse.textOnly("Неизвестная команда.");
         }
 
-        if ("main_menu".equals(data)) {
-            session(userId).clearAll();
-            return BotResponse.photo(
-                    "images/welcome.jpg",
-                    "🏠 <b>Главное меню</b>\n\nКуда отправимся?",
-                    BotKeyboards.mainMenu()
-            );
-        }
-
-        switch (data) {
-            case "add_movie":
-                session(userId).setState(UserSession.State.AWAITING_TITLE);
-                return BotResponse.photo(
-                        "images/add_movie.jpg",
-                        "📝 <b>Введите название фильма:</b>\n<i>(или /start для отмены)</i>",
-                        BotKeyboards.backWithAddKeyboard()
-                );
-
-            case "cancel_add":
-            case "cancel_delete":
-            case "cancel_review":
-                return handleCancel(userId);
-
-            case "help":
-                return handleHelp();
-        }
-
-        if ("confirm_add_movie".equals(data)) {
-            return handleConfirmAddMovie(userId);
-        }
-
         UserSession currentSession = session(userId);
+
+        BotResponse commonResponse = handleCommonCallback(
+                userId,
+                data,
+                currentSession
+        );
+
+        if (commonResponse != null) {
+            return commonResponse;
+        }
 
         for (ICallbackHandler handler : handlers) {
             if (handler.canHandle(data)) {
@@ -103,22 +84,60 @@ public class BotLogic {
         return BotResponse.textOnly("Неизвестная команда.");
     }
 
-    private BotResponse handleCancel(long userId) {
-        session(userId).clearAll();
+    private BotResponse handleCommonCallback(
+            long userId,
+            String data,
+            UserSession currentSession
+    ) {
+        switch (data) {
+            case "main_menu":
+                return handleMainMenu(currentSession);
+
+            case "add_movie":
+                return handleAddMovie(currentSession);
+
+            case "cancel_add":
+            case "cancel_delete":
+            case "cancel_review":
+                return handleCancel(currentSession);
+
+            case "help":
+                return handleHelp();
+
+            case "confirm_add_movie":
+                return handleConfirmAddMovie(userId, currentSession);
+
+            default:
+                return null;
+        }
+    }
+
+    private BotResponse handleMainMenu(UserSession currentSession) {
+        currentSession.clearAll();
 
         return BotResponse.photo(
-                "images/action_cancelled.jpg",
-                "🚫 Действие отменено.",
+                "images/welcome.jpg",
+                "🏠 <b>Главное меню</b>\n\nКуда отправимся?",
                 BotKeyboards.mainMenu()
         );
     }
 
-    private BotResponse cancelInput(long userId, String message) {
-        session(userId).clearAll();
+    private BotResponse handleAddMovie(UserSession currentSession) {
+        currentSession.setState(UserSession.State.AWAITING_TITLE);
+
+        return BotResponse.photo(
+                "images/add_movie.jpg",
+                "📝 <b>Введите название фильма:</b>\n<i>(или /start для отмены)</i>",
+                BotKeyboards.backWithAddKeyboard()
+        );
+    }
+
+    private BotResponse handleCancel(UserSession currentSession) {
+        currentSession.clearAll();
 
         return BotResponse.photo(
                 "images/action_cancelled.jpg",
-                message,
+                "🚫 Действие отменено.",
                 BotKeyboards.mainMenu()
         );
     }
@@ -131,9 +150,10 @@ public class BotLogic {
         );
     }
 
-    private BotResponse handleConfirmAddMovie(long userId) {
-        UserSession currentSession = session(userId);
-
+    private BotResponse handleConfirmAddMovie(
+            long userId,
+            UserSession currentSession
+    ) {
         if (currentSession.getState()
                 != UserSession.State.AWAITING_MOVIE_CONFIRMATION
                 || currentSession.getTempApiMovie() == null) {
@@ -273,15 +293,13 @@ public class BotLogic {
         return BotResponse.photo(
                 "images/my_movies.jpg",
                 sb.toString(),
-                List.of(
-                        List.of(new Button(
-                                "➕ Добавить всю подборку",
-                                "import_shared_" + token
-                        )),
-                        List.of(new Button(
-                                "⬅ Главное меню",
-                                "main_menu"
-                        ))
+                BotKeyboards.withMainMenu(
+                        List.of(
+                                List.of(new Button(
+                                        "➕ Добавить всю подборку",
+                                        "import_shared_" + token
+                                ))
+                        )
                 )
         );
     }
@@ -400,6 +418,16 @@ public class BotLogic {
         return BotResponse.photo(
                 "images/welcome.jpg",
                 result,
+                BotKeyboards.mainMenu()
+        );
+    }
+
+    private BotResponse cancelInput(long userId, String message) {
+        session(userId).clearAll();
+
+        return BotResponse.photo(
+                "images/action_cancelled.jpg",
+                message,
                 BotKeyboards.mainMenu()
         );
     }
