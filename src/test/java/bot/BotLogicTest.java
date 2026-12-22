@@ -1,5 +1,7 @@
 package bot;
 
+import service.MovieSearchResult;
+import service.MovieSearchStatus;
 import data.UserData;
 import model.ApiMovie;
 import model.Movie;
@@ -71,8 +73,8 @@ class BotLogicTest {
     void testAddMovieFlow() {
         MovieService movieService = mock(MovieService.class);
         ApiMovie apiMovie = new ApiMovie("tt1", "Matrix", "1999", "Action", "Neo", "8.7");
-        when(movieService.findMovieByTitle("Matrix")).thenReturn(apiMovie);
-        when(movieService.saveMovie(apiMovie))
+        when(movieService.searchMovieByTitle("Matrix"))
+                .thenReturn(new MovieSearchResult(MovieSearchStatus.FOUND, apiMovie));        when(movieService.saveMovie(apiMovie))
                 .thenReturn(SaveMovieResult.success(10));
         when(movieService.addMovie(1L, 10))
                 .thenReturn(AddMovieResult.ADDED);
