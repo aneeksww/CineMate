@@ -1,3 +1,4 @@
+
 package repository;
 
 import model.ApiMovie;
@@ -31,10 +32,7 @@ public interface IMovieRepository {
 
     boolean deleteFromUserCollection(long userId, int movieId);
 
-    // Работа с отзывами
     List<Review> getUserReviews(long userId);
-
-    List<Movie> getUserMoviesForReview(long userId);
 
     boolean userOwnsReview(long userId, int reviewId);
 

@@ -1,3 +1,4 @@
+
 package service;
 
 import model.Review;
@@ -49,7 +50,7 @@ public class ReviewService {
     }
 
     public List<Movie> getUserMoviesForReview(long userId) {
-        return movieRepository.getUserMoviesForReview(userId);
+        return movieRepository.getUserMovies(userId);
     }
 
     public boolean userHasMovie(long userId, int movieId) {

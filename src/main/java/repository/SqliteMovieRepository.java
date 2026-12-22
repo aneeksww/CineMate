@@ -502,10 +502,7 @@ public class SqliteMovieRepository implements IMovieRepository {
         }
     }
 
-    @Override
-    public List<Movie> getUserMoviesForReview(long userId) {
-        return getUserMovies(userId);
-    }
+
 
     @Override
     public boolean userOwnsReview(long userId, int reviewId) {
