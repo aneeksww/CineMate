@@ -1,6 +1,5 @@
 package service;
 
-import bot.HtmlUtils;
 import database.DBConnection;
 import model.Review;
 import model.Movie;
@@ -59,9 +58,9 @@ public class ReviewService {
 
         StringBuilder sb = new StringBuilder("Ваши отзывы:\n\n");
         for (Review r : reviews) {
-            sb.append("🎬 ").append(HtmlUtils.escape(r.getMovieTitle()))
+            sb.append("🎬 ").append(escapeHtml(r.getMovieTitle()))
                     .append(" — ⭐ ").append(r.getRating())
-                    .append("\n").append(HtmlUtils.escape(r.getComment())).append("\n\n");
+                    .append("\n").append(escapeHtml(r.getComment())).append("\n\n");
         }
         return sb.toString();
     }
@@ -167,5 +166,17 @@ public class ReviewService {
             log.error("Ошибка при добавлении отзыва от пользователя {}", userId, e);
             return "Ошибка при добавлении отзыва.";
         }
+    }
+
+    private String escapeHtml(String text) {
+        if (text == null) {
+            return "";
+        }
+
+        return text.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
     }
 }
