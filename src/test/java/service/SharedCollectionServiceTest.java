@@ -1,223 +1,383 @@
-
 package service;
 
 import database.DBConnection;
 import model.Movie;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
 
-@ExtendWith(MockitoExtension.class)
 class SharedCollectionServiceTest {
 
-    @Mock
-    private DBConnection mockDb;
+    @TempDir
+    Path tempDir;
 
-    @Mock
-    private Connection mockConnection;
+    private DBConnection testDb;
+    private SharedCollectionService service;
 
-    @Mock
-    private PreparedStatement mockStatement;
+    @BeforeEach
+    void setUp() throws Exception {
+        String url = "jdbc:sqlite:"
+                + tempDir.resolve("test.db").toAbsolutePath();
 
-    @Mock
-    private ResultSet mockResultSet;
+        testDb = new DBConnection() {
+            @Override
+            public Connection getConnection() throws SQLException {
+                Connection connection = DriverManager.getConnection(url);
 
-    private SharedCollectionService createService() {
-        return new SharedCollectionService(mockDb);
+                try (Statement statement = connection.createStatement()) {
+                    statement.execute("PRAGMA foreign_keys = ON");
+                }
+
+                return connection;
+            }
+        };
+
+        initializeDatabase();
+
+        service = new SharedCollectionService(testDb);
+    }
+
+    private void initializeDatabase() throws Exception {
+        try (InputStream input = getClass().getResourceAsStream("/init.sql")) {
+            assertNotNull(input, "Файл init.sql не найден");
+
+            String sql = new String(
+                    input.readAllBytes(),
+                    StandardCharsets.UTF_8
+            );
+
+            try (Connection connection = testDb.getConnection();
+                 Statement statement = connection.createStatement()) {
+
+                for (String query : sql.split(";")) {
+                    if (!query.isBlank()) {
+                        statement.execute(query);
+                    }
+                }
+            }
+        }
+    }
+
+    private void insertUser(long userId) throws SQLException {
+        String sql = "INSERT INTO users (tg_id, username) VALUES (?, ?)";
+
+        try (Connection connection = testDb.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setLong(1, userId);
+            statement.setString(2, "user" + userId);
+            statement.executeUpdate();
+        }
+    }
+
+    private void insertMovie(int movieId, String title) throws SQLException {
+        String sql = """
+                INSERT INTO movies (id, title, description, imdb_rating)
+                VALUES (?, ?, ?, ?)
+                """;
+
+        try (Connection connection = testDb.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setInt(1, movieId);
+            statement.setString(2, title);
+            statement.setString(3, "Test description");
+            statement.setDouble(4, 8.5);
+            statement.executeUpdate();
+        }
+    }
+
+    private void addMovieToCollection(long userId, int movieId)
+            throws SQLException {
+
+        String sql = """
+                INSERT INTO user_movies (tg_id, movie_id)
+                VALUES (?, ?)
+                """;
+
+        try (Connection connection = testDb.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setLong(1, userId);
+            statement.setInt(2, movieId);
+            statement.executeUpdate();
+        }
+    }
+
+    private int getCollectionSize(long userId) throws SQLException {
+        String sql = """
+                SELECT COUNT(*)
+                FROM user_movies
+                WHERE tg_id = ?
+                """;
+
+        try (Connection connection = testDb.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setLong(1, userId);
+
+            try (ResultSet rs = statement.executeQuery()) {
+                assertTrue(rs.next());
+                return rs.getInt(1);
+            }
+        }
     }
 
     @Test
-    void testCreateShareTokenReturnsToken() throws SQLException {
-        SharedCollectionService service = createService();
-
-        when(mockDb.getConnection()).thenReturn(mockConnection);
-        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
-        when(mockStatement.executeUpdate()).thenReturn(1);
+    void createShareTokenReturnsValidToken() throws SQLException {
+        insertUser(1L);
 
         String token = service.createShareToken(1L);
 
         assertNotNull(token);
         assertFalse(token.isBlank());
         assertEquals(43, token.length());
-
-        verify(mockStatement).setLong(1, 1L);
-        verify(mockStatement).setString(eq(2), anyString());
+        assertTrue(service.tokenExists(token));
     }
 
     @Test
-    void testGetSharedMoviesReturnsMovies() throws SQLException {
-        SharedCollectionService service = createService();
+    void createShareTokenUpdatesExistingToken() throws SQLException {
+        insertUser(1L);
 
-        when(mockDb.getConnection()).thenReturn(mockConnection);
-        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
-        when(mockStatement.executeQuery()).thenReturn(mockResultSet);
+        String firstToken = service.createShareToken(1L);
+        String secondToken = service.createShareToken(1L);
 
-        when(mockResultSet.next()).thenReturn(true, false);
-        when(mockResultSet.getInt("id")).thenReturn(10);
-        when(mockResultSet.getString("title")).thenReturn("Matrix");
-        when(mockResultSet.getString("description")).thenReturn("Neo");
-        when(mockResultSet.getDouble("imdb_rating")).thenReturn(8.7);
+        assertNotNull(firstToken);
+        assertNotNull(secondToken);
+        assertNotEquals(firstToken, secondToken);
 
-        List<Movie> movies = service.getSharedMovies("token");
+        assertFalse(service.tokenExists(firstToken));
+        assertTrue(service.tokenExists(secondToken));
+    }
+
+    @Test
+    void tokenExistsReturnsFalseForUnknownToken() {
+        assertFalse(service.tokenExists("unknown"));
+    }
+
+    @Test
+    void tokenExistsReturnsFalseForNullOrBlankToken() {
+        assertFalse(service.tokenExists(null));
+        assertFalse(service.tokenExists(""));
+        assertFalse(service.tokenExists("   "));
+    }
+
+    @Test
+    void getSharedMoviesReturnsMoviesFromOwnerCollection()
+            throws SQLException {
+
+        insertUser(1L);
+        insertMovie(10, "Matrix");
+        addMovieToCollection(1L, 10);
+
+        String token = service.createShareToken(1L);
+
+        List<Movie> movies = service.getSharedMovies(token);
 
         assertNotNull(movies);
         assertEquals(1, movies.size());
         assertEquals("Matrix", movies.get(0).getTitle());
-
-        verify(mockStatement).setString(1, "token");
     }
 
     @Test
-    void testGetSharedMovies_WhenSqlError_ReturnsNull() throws SQLException {
-        SharedCollectionService service = createService();
+    void getSharedMoviesReturnsMoviesInAlphabeticalOrder()
+            throws SQLException {
 
-        when(mockDb.getConnection()).thenThrow(new SQLException("boom"));
+        insertUser(1L);
+        insertMovie(10, "The Matrix");
+        insertMovie(11, "Alien");
+        insertMovie(12, "Interstellar");
 
-        List<Movie> movies = service.getSharedMovies("token");
+        addMovieToCollection(1L, 10);
+        addMovieToCollection(1L, 11);
+        addMovieToCollection(1L, 12);
 
-        assertNull(movies);
+        String token = service.createShareToken(1L);
+
+        List<Movie> movies = service.getSharedMovies(token);
+
+        assertNotNull(movies);
+        assertEquals(3, movies.size());
+        assertEquals("Alien", movies.get(0).getTitle());
+        assertEquals("Interstellar", movies.get(1).getTitle());
+        assertEquals("The Matrix", movies.get(2).getTitle());
     }
 
     @Test
-    void testImportSharedCollection_WhenEmptyToken_ReturnsTokenNotFound() throws SQLException {
-        SharedCollectionService service = createService();
+    void getSharedMoviesReturnsEmptyListForInvalidToken() {
+        List<Movie> movies = service.getSharedMovies("unknown");
 
-        ImportResult result = service.importSharedCollectionResult(" ", 1L);
+        assertNotNull(movies);
+        assertTrue(movies.isEmpty());
+    }
+
+    @Test
+    void getSharedMoviesReturnsEmptyListForBlankToken() {
+        assertTrue(service.getSharedMovies(null).isEmpty());
+        assertTrue(service.getSharedMovies("").isEmpty());
+        assertTrue(service.getSharedMovies(" ").isEmpty());
+    }
+
+    @Test
+    void importSharedCollectionReturnsTokenNotFound()
+            throws SQLException {
+
+        insertUser(1L);
+
+        ImportResult result =
+                service.importSharedCollectionResult("unknown", 1L);
 
         assertEquals(ImportResult.TOKEN_NOT_FOUND, result);
-        verifyNoInteractions(mockDb);
+        assertEquals(0, getCollectionSize(1L));
     }
 
     @Test
-    void testImportSharedCollection_WhenTokenNotFound() throws SQLException {
-        SharedCollectionService service = createService();
+    void importSharedCollectionReturnsTokenNotFoundForBlankToken()
+            throws SQLException {
 
-        when(mockDb.getConnection()).thenReturn(mockConnection);
-        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
-        when(mockStatement.executeQuery()).thenReturn(mockResultSet);
-        when(mockResultSet.next()).thenReturn(false);
+        insertUser(1L);
 
-        ImportResult result = service.importSharedCollectionResult("bad", 1L);
+        assertEquals(
+                ImportResult.TOKEN_NOT_FOUND,
+                service.importSharedCollectionResult(" ", 1L)
+        );
 
-        assertEquals(ImportResult.TOKEN_NOT_FOUND, result);
-        verify(mockConnection).setAutoCommit(false);
-        verify(mockConnection).rollback();
-        verify(mockConnection, never()).commit();
+        assertEquals(0, getCollectionSize(1L));
     }
 
     @Test
-    void testImportSharedCollection_WhenOwnCollection() throws SQLException {
-        SharedCollectionService service = createService();
+    void importSharedCollectionRejectsOwnCollection()
+            throws SQLException {
 
-        when(mockDb.getConnection()).thenReturn(mockConnection);
-        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
-        when(mockStatement.executeQuery()).thenReturn(mockResultSet);
-        when(mockResultSet.next()).thenReturn(true);
-        when(mockResultSet.getLong("owner_tg_id")).thenReturn(1L);
+        insertUser(1L);
+        insertMovie(10, "Matrix");
+        addMovieToCollection(1L, 10);
 
-        ImportResult result = service.importSharedCollectionResult("token", 1L);
+        String token = service.createShareToken(1L);
+
+        ImportResult result =
+                service.importSharedCollectionResult(token, 1L);
 
         assertEquals(ImportResult.OWN_COLLECTION, result);
-        verify(mockConnection).rollback();
-        verify(mockConnection, never()).commit();
+        assertEquals(1, getCollectionSize(1L));
     }
 
     @Test
-    void testImportSharedCollection_ReturnsSuccess() throws SQLException {
-        SharedCollectionService service = createService();
+    void importSharedCollectionImportsMovies()
+            throws SQLException {
 
-        when(mockDb.getConnection()).thenReturn(mockConnection);
-        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
-        when(mockStatement.executeQuery()).thenReturn(mockResultSet);
-        when(mockResultSet.next()).thenReturn(true);
-        when(mockResultSet.getLong("owner_tg_id")).thenReturn(2L);
-        when(mockStatement.executeUpdate()).thenReturn(3);
+        insertUser(1L);
+        insertUser(2L);
 
-        ImportResult result = service.importSharedCollectionResult("token", 1L);
+        insertMovie(10, "Matrix");
+        insertMovie(11, "Interstellar");
+
+        addMovieToCollection(1L, 10);
+        addMovieToCollection(1L, 11);
+
+        String token = service.createShareToken(1L);
+
+        ImportResult result =
+                service.importSharedCollectionResult(token, 2L);
 
         assertEquals(ImportResult.SUCCESS, result);
-
-        verify(mockConnection).setAutoCommit(false);
-        verify(mockConnection).commit();
-        verify(mockConnection, never()).rollback();
-
-        verify(mockStatement).setLong(1, 1L);
-        verify(mockStatement).setString(1, "token");
-        verify(mockStatement).setLong(1, 1L);
-        verify(mockStatement).setString(2, "token");
+        assertEquals(2, getCollectionSize(2L));
     }
 
     @Test
-    void testImportSharedCollection_WhenNoNewMovies_ReturnsNoNewMovies() throws SQLException {
-        SharedCollectionService service = createService();
+    void importSharedCollectionReturnsNoNewMoviesWhenCollectionIsEmpty()
+            throws SQLException {
 
-        when(mockDb.getConnection()).thenReturn(mockConnection);
-        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
-        when(mockStatement.executeQuery()).thenReturn(mockResultSet);
-        when(mockResultSet.next()).thenReturn(true);
-        when(mockResultSet.getLong("owner_tg_id")).thenReturn(2L);
-        when(mockStatement.executeUpdate()).thenReturn(0);
+        insertUser(1L);
+        insertUser(2L);
 
-        ImportResult result = service.importSharedCollectionResult("token", 1L);
+        String token = service.createShareToken(1L);
+
+        ImportResult result =
+                service.importSharedCollectionResult(token, 2L);
 
         assertEquals(ImportResult.NO_NEW_MOVIES, result);
-
-        verify(mockConnection).commit();
-        verify(mockConnection, never()).rollback();
+        assertEquals(0, getCollectionSize(2L));
     }
 
     @Test
-    void testImportSharedCollection_WhenSqlError_ReturnsError() throws SQLException {
-        SharedCollectionService service = createService();
+    void importSharedCollectionDoesNotDuplicateExistingMovies()
+            throws SQLException {
 
-        when(mockDb.getConnection()).thenReturn(mockConnection);
-        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
-        when(mockStatement.executeQuery()).thenReturn(mockResultSet);
-        when(mockResultSet.next()).thenReturn(true);
-        when(mockResultSet.getLong("owner_tg_id")).thenReturn(2L);
-        when(mockStatement.executeUpdate()).thenThrow(new SQLException("Import failed"));
+        insertUser(1L);
+        insertUser(2L);
 
-        ImportResult result = service.importSharedCollectionResult("token", 1L);
+        insertMovie(10, "Matrix");
+        insertMovie(11, "Interstellar");
 
-        assertEquals(ImportResult.ERROR, result);
+        addMovieToCollection(1L, 10);
+        addMovieToCollection(1L, 11);
 
-        verify(mockConnection).setAutoCommit(false);
-        verify(mockConnection).rollback();
-        verify(mockConnection, never()).commit();
+        // Один фильм уже есть у получателя.
+        addMovieToCollection(2L, 10);
+
+        String token = service.createShareToken(1L);
+
+        ImportResult result =
+                service.importSharedCollectionResult(token, 2L);
+
+        assertEquals(ImportResult.SUCCESS, result);
+        assertEquals(2, getCollectionSize(2L));
     }
 
     @Test
-    void testRevokeShareReturnsTrueWhenDeleted() throws SQLException {
-        SharedCollectionService service = createService();
+    void importSharedCollectionReturnsNoNewMoviesWhenAllMoviesAlreadyExist()
+            throws SQLException {
 
-        when(mockDb.getConnection()).thenReturn(mockConnection);
-        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
-        when(mockStatement.executeUpdate()).thenReturn(1);
+        insertUser(1L);
+        insertUser(2L);
+
+        insertMovie(10, "Matrix");
+
+        addMovieToCollection(1L, 10);
+        addMovieToCollection(2L, 10);
+
+        String token = service.createShareToken(1L);
+
+        ImportResult result =
+                service.importSharedCollectionResult(token, 2L);
+
+        assertEquals(ImportResult.NO_NEW_MOVIES, result);
+        assertEquals(1, getCollectionSize(2L));
+    }
+
+    @Test
+    void revokeShareReturnsTrueWhenShareExists()
+            throws SQLException {
+
+        insertUser(1L);
+
+        String token = service.createShareToken(1L);
 
         assertTrue(service.revokeShare(1L));
+        assertFalse(service.tokenExists(token));
     }
 
     @Test
-    void testRevokeShareReturnsFalseWhenNothingDeleted() throws SQLException {
-        SharedCollectionService service = createService();
+    void revokeShareReturnsFalseWhenShareDoesNotExist()
+            throws SQLException {
 
-        when(mockDb.getConnection()).thenReturn(mockConnection);
-        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
-        when(mockStatement.executeUpdate()).thenReturn(0);
+        insertUser(1L);
 
         assertFalse(service.revokeShare(1L));
     }
-
 }

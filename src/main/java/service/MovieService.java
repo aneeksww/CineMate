@@ -51,16 +51,7 @@ public class MovieService {
         return movieRepository.addMovie(userId, movieId);
     }
 
-    public ApiMovie findMovieByTitle(String title) {
-        try {
-            return externalMovieApi.searchMovie(title);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return null;
-        } catch (java.io.IOException | IllegalStateException e) {
-            return null;
-        }
-    }
+
 
     public MovieSearchResult searchMovieByTitle(String title) {
         try {
