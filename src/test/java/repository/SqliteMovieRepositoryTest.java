@@ -1,3 +1,4 @@
+
 package repository;
 
 import database.DBConnection;
@@ -79,21 +80,41 @@ class SqliteMovieRepositoryTest {
             }
         }
 
-        try (Connection connection = testDb.getConnection();
-             PreparedStatement statement = connection.prepareStatement("""
-                     SELECT COUNT(*)
-                     FROM movie_genres mg
-                     JOIN genres g ON g.id = mg.genre_id
-                     WHERE mg.movie_id = ?
-                     """)) {
+        assertEquals(2, countMovieGenres(result.getMovieId()));
+    }
 
-            statement.setInt(1, result.getMovieId());
+    @Test
+    void saveMovie_shouldSaveGenresWithoutSpacesAfterComma() throws Exception {
+        ApiMovie movie = new ApiMovie(
+                "tt7654321",
+                "No Spaces Movie",
+                "2021",
+                "Drama,Sci-Fi",
+                "Test description",
+                "8.1"
+        );
 
-            try (ResultSet rs = statement.executeQuery()) {
-                assertTrue(rs.next());
-                assertEquals(2, rs.getInt(1));
-            }
-        }
+        SaveMovieResult result = repository.saveMovie(movie);
+
+        assertTrue(result.isSuccess());
+        assertEquals(2, countMovieGenres(result.getMovieId()));
+    }
+
+    @Test
+    void saveMovie_shouldIgnoreEmptyGenreValues() throws Exception {
+        ApiMovie movie = new ApiMovie(
+                "tt7654322",
+                "Empty Genre Movie",
+                "2021",
+                "Drama,,Sci-Fi,",
+                "Test description",
+                "8.1"
+        );
+
+        SaveMovieResult result = repository.saveMovie(movie);
+
+        assertTrue(result.isSuccess());
+        assertEquals(2, countMovieGenres(result.getMovieId()));
     }
 
     @Test
@@ -118,7 +139,6 @@ class SqliteMovieRepositoryTest {
 
         assertFalse(result.isSuccess());
     }
-
 
     @Test
     void saveMovie_shouldNotCreateDuplicateMovie() throws Exception {
@@ -150,7 +170,6 @@ class SqliteMovieRepositoryTest {
             }
         }
     }
-
 
     @Test
     void addMovie_shouldReturnAddedAndAlreadyExists() throws Exception {
@@ -227,6 +246,23 @@ class SqliteMovieRepositoryTest {
         assertNull(movie);
     }
 
+    private int countMovieGenres(int movieId) throws Exception {
+        try (Connection connection = testDb.getConnection();
+             PreparedStatement statement = connection.prepareStatement("""
+                     SELECT COUNT(*)
+                     FROM movie_genres
+                     WHERE movie_id = ?
+                     """)) {
+
+            statement.setInt(1, movieId);
+
+            try (ResultSet rs = statement.executeQuery()) {
+                assertTrue(rs.next());
+                return rs.getInt(1);
+            }
+        }
+    }
+
     private int insertMovie() throws Exception {
         try (Connection connection = testDb.getConnection();
              Statement statement = connection.createStatement()) {
@@ -238,6 +274,7 @@ class SqliteMovieRepositoryTest {
 
             try (ResultSet rs = statement.executeQuery(
                     "SELECT last_insert_rowid()")) {
+
                 assertTrue(rs.next());
                 return rs.getInt(1);
             }
@@ -246,6 +283,7 @@ class SqliteMovieRepositoryTest {
 
     private int insertApiMovie(String title, double rating, String description)
             throws Exception {
+
         try (Connection connection = testDb.getConnection();
              PreparedStatement statement = connection.prepareStatement("""
                      INSERT INTO movies
@@ -261,6 +299,7 @@ class SqliteMovieRepositoryTest {
 
             try (ResultSet rs = connection.createStatement().executeQuery(
                     "SELECT last_insert_rowid()")) {
+
                 assertTrue(rs.next());
                 return rs.getInt(1);
             }

@@ -1,4 +1,3 @@
-
 package bot;
 
 import model.Movie;
@@ -60,6 +59,8 @@ public class CollectionCallbackHandler implements ICallbackHandler {
         }
 
         if ("delete_movie_menu".equals(data)) {
+            session.clearAll();
+
             List<Movie> userMovies = collectionService.getUserMoviesList(userId);
 
             if (userMovies.isEmpty()) {
@@ -81,6 +82,8 @@ public class CollectionCallbackHandler implements ICallbackHandler {
 
         if (data.matches("delete_[1-9]\\d{0,8}")) {
             if (session.getState() != UserSession.State.AWAITING_DELETE) {
+                session.clearAll();
+
                 return BotResponse.photo(
                         "images/action_cancelled.jpg",
                         "Сначала открой меню удаления фильмов.",

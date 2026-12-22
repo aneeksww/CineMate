@@ -45,6 +45,48 @@ class CallbackHandlerTest {
     }
 
     @Test
+    void testCollectionCallbackHandlerDeleteMenuClearsOldState() {
+        CollectionService service = mock(CollectionService.class);
+
+        when(service.getUserMoviesList(1L)).thenReturn(
+                List.of(new Movie(5, "Matrix", "Фантастика", "desc", "8.7"))
+        );
+
+        CollectionCallbackHandler handler = new CollectionCallbackHandler(
+                "test_bot",
+                service,
+                mock(SharedCollectionService.class)
+        );
+
+        UserSession session = new UserSession();
+        session.setState(UserSession.State.AWAITING_REVIEW_MOVIE);
+
+        handler.handle(1L, "delete_movie_menu", session);
+
+        assertEquals(UserSession.State.AWAITING_DELETE, session.getState());
+    }
+
+    @Test
+    void testCollectionCallbackHandlerEmptyDeleteMenuDoesNotSetAwaitingState() {
+        CollectionService service = mock(CollectionService.class);
+
+        when(service.getUserMoviesList(1L)).thenReturn(List.of());
+
+        CollectionCallbackHandler handler = new CollectionCallbackHandler(
+                "test_bot",
+                service,
+                mock(SharedCollectionService.class)
+        );
+
+        UserSession session = new UserSession();
+        session.setState(UserSession.State.AWAITING_DELETE);
+
+        handler.handle(1L, "delete_movie_menu", session);
+
+        assertEquals(UserSession.State.NONE, session.getState());
+    }
+
+    @Test
     void testReviewCallbackHandlerRejectsOldMovieButton() {
         ReviewService service = mock(ReviewService.class);
         ReviewCallbackHandler handler = new ReviewCallbackHandler(service);

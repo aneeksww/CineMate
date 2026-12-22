@@ -1,3 +1,4 @@
+
 package repository;
 
 import database.DBConnection;
@@ -26,30 +27,41 @@ public class SqliteMovieRepository implements IMovieRepository {
 
     private Map<String, String> initializeGenreMapping() {
         return Map.ofEntries(
-                Map.entry("Action", "Боевик"), Map.entry("Adventure", "Приключения"),
-                Map.entry("Animation", "Анимация"), Map.entry("Biography", "Биография"),
-                Map.entry("Comedy", "Комедия"), Map.entry("Crime", "Криминал"),
-                Map.entry("Documentary", "Документальный"), Map.entry("Drama", "Драма"),
-                Map.entry("Family", "Семейный"), Map.entry("Fantasy", "Фэнтези"),
-                Map.entry("Film-Noir", "Нуар"), Map.entry("History", "Исторический"),
-                Map.entry("Horror", "Ужасы"), Map.entry("Music", "Музыкальный"),
-                Map.entry("Musical", "Мюзикл"), Map.entry("Mystery", "Детектив"),
-                Map.entry("Romance", "Мелодрама"), Map.entry("Sci-Fi", "Фантастика"),
-                Map.entry("Sport", "Спорт"), Map.entry("Thriller", "Триллер"),
-                Map.entry("War", "Военный"), Map.entry("Western", "Вестерн")
+                Map.entry("Action", "Боевик"),
+                Map.entry("Adventure", "Приключения"),
+                Map.entry("Animation", "Анимация"),
+                Map.entry("Biography", "Биография"),
+                Map.entry("Comedy", "Комедия"),
+                Map.entry("Crime", "Криминал"),
+                Map.entry("Documentary", "Документальный"),
+                Map.entry("Drama", "Драма"),
+                Map.entry("Family", "Семейный"),
+                Map.entry("Fantasy", "Фэнтези"),
+                Map.entry("Film-Noir", "Нуар"),
+                Map.entry("History", "Исторический"),
+                Map.entry("Horror", "Ужасы"),
+                Map.entry("Music", "Музыкальный"),
+                Map.entry("Musical", "Мюзикл"),
+                Map.entry("Mystery", "Детектив"),
+                Map.entry("Romance", "Мелодрама"),
+                Map.entry("Sci-Fi", "Фантастика"),
+                Map.entry("Sport", "Спорт"),
+                Map.entry("Thriller", "Триллер"),
+                Map.entry("War", "Военный"),
+                Map.entry("Western", "Вестерн")
         );
     }
 
     @Override
     public Map<Integer, String> getGenres() {
         String sql = """
-        SELECT DISTINCT g.id, g.name
-        FROM genres g
-        JOIN movie_genres mg ON mg.genre_id = g.id
-        JOIN movies m ON m.id = mg.movie_id
-        WHERE m.source = 'API'
-        ORDER BY g.name
-        """;
+                SELECT DISTINCT g.id, g.name
+                FROM genres g
+                JOIN movie_genres mg ON mg.genre_id = g.id
+                JOIN movies m ON m.id = mg.movie_id
+                WHERE m.source = 'API'
+                ORDER BY g.name
+                """;
 
         Map<Integer, String> genres = new LinkedHashMap<>();
 
@@ -71,15 +83,15 @@ public class SqliteMovieRepository implements IMovieRepository {
     @Override
     public List<Movie> getTopMoviesByGenreList(int genreId) {
         String sql = """
-        SELECT m.id, m.title, m.imdb_rating
-        FROM movies m
-        JOIN movie_genres mg ON mg.movie_id = m.id
-        WHERE m.source = 'API'
-          AND mg.genre_id = ?
-          AND m.imdb_rating > 0
-        ORDER BY m.imdb_rating DESC
-        LIMIT 10
-        """;
+                SELECT m.id, m.title, m.imdb_rating
+                FROM movies m
+                JOIN movie_genres mg ON mg.movie_id = m.id
+                WHERE m.source = 'API'
+                  AND mg.genre_id = ?
+                  AND m.imdb_rating > 0
+                ORDER BY m.imdb_rating DESC
+                LIMIT 10
+                """;
 
         List<Movie> movies = new ArrayList<>();
 
@@ -110,14 +122,14 @@ public class SqliteMovieRepository implements IMovieRepository {
     @Override
     public Movie getRandomFromBaseMovie(int genreId) {
         String sql = """
-        SELECT m.id, m.title, m.description, m.imdb_rating
-        FROM movies m
-        JOIN movie_genres mg ON mg.movie_id = m.id
-        WHERE m.source = 'API'
-          AND mg.genre_id = ?
-        ORDER BY RANDOM()
-        LIMIT 1
-        """;
+                SELECT m.id, m.title, m.description, m.imdb_rating
+                FROM movies m
+                JOIN movie_genres mg ON mg.movie_id = m.id
+                WHERE m.source = 'API'
+                  AND mg.genre_id = ?
+                ORDER BY RANDOM()
+                LIMIT 1
+                """;
 
         try (Connection conn = dbConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -146,9 +158,9 @@ public class SqliteMovieRepository implements IMovieRepository {
     @Override
     public AddMovieResult addMovie(long userId, int movieId) {
         String sql = """
-    INSERT OR IGNORE INTO user_movies (tg_id, movie_id)
-    VALUES (?, ?)
-    """;
+                INSERT OR IGNORE INTO user_movies (tg_id, movie_id)
+                VALUES (?, ?)
+                """;
 
         try (Connection conn = dbConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -169,26 +181,28 @@ public class SqliteMovieRepository implements IMovieRepository {
             return AddMovieResult.ERROR;
         }
     }
+
     @Override
     public SaveMovieResult saveMovie(ApiMovie apiMovie) {
         if (apiMovie == null) {
-        return SaveMovieResult.error();
+            return SaveMovieResult.error();
         }
+
         if (apiMovie.getImdbId() == null || apiMovie.getImdbId().isBlank()) {
             log.warn("Невозможно сохранить фильм без IMDb ID.");
-        return SaveMovieResult.error();
+            return SaveMovieResult.error();
         }
 
         String sql = """
-            INSERT OR IGNORE INTO movies
-            (title, description, imdb_rating, source, external_id, api_provider)
-            VALUES (?, ?, ?, 'API', ?, 'OMDB')
-            """;
+                INSERT OR IGNORE INTO movies
+                (title, description, imdb_rating, source, external_id, api_provider)
+                VALUES (?, ?, ?, 'API', ?, 'OMDB')
+                """;
 
         String selectSql = """
-            SELECT id FROM movies
-            WHERE api_provider = 'OMDB' AND external_id = ?
-            """;
+                SELECT id FROM movies
+                WHERE api_provider = 'OMDB' AND external_id = ?
+                """;
 
         try (Connection conn = dbConnection.getConnection()) {
             conn.setAutoCommit(false);
@@ -220,6 +234,7 @@ public class SqliteMovieRepository implements IMovieRepository {
                 }
 
                 saveMovieGenres(conn, movieId, apiMovie.getGenre());
+
                 conn.commit();
                 return SaveMovieResult.success(movieId);
 
@@ -229,6 +244,7 @@ public class SqliteMovieRepository implements IMovieRepository {
                 } catch (SQLException rollbackException) {
                     e.addSuppressed(rollbackException);
                 }
+
                 throw e;
             }
 
@@ -260,19 +276,21 @@ public class SqliteMovieRepository implements IMovieRepository {
 
         try (Connection conn = dbConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
+
             stmt.executeUpdate();
             return true;
+
         } catch (SQLException e) {
             log.error("Ошибка при обновлении статуса импорта", e);
             return false;
         }
     }
 
-
     private double parseRating(String rating) {
         if (rating == null || rating.equals("N/A")) {
             return 0.0;
         }
+
         try {
             return Double.parseDouble(rating);
         } catch (NumberFormatException e) {
@@ -280,20 +298,33 @@ public class SqliteMovieRepository implements IMovieRepository {
         }
     }
 
-    private void saveMovieGenres(Connection conn, int movieId, String apiGenres) throws SQLException {
+    private void saveMovieGenres(Connection conn, int movieId, String apiGenres)
+            throws SQLException {
+
         if (apiGenres == null || apiGenres.isBlank()) {
             return;
         }
 
-        String[] genres = apiGenres.split(", ");
+        // Разделяем жанры по запятой, независимо от количества пробелов.
+        String[] genres = apiGenres.split("\\s*,\\s*");
 
         String selectSql = "SELECT id FROM genres WHERE name = ?";
-        String insertSql = "INSERT OR IGNORE INTO movie_genres (movie_id, genre_id) VALUES (?, ?)";
+        String insertSql = """
+                INSERT OR IGNORE INTO movie_genres (movie_id, genre_id)
+                VALUES (?, ?)
+                """;
 
         List<Integer> genreIds = new ArrayList<>();
 
         try (PreparedStatement selectStmt = conn.prepareStatement(selectSql)) {
             for (String apiGenre : genres) {
+                apiGenre = apiGenre.trim();
+
+                // Пропускаем пустые значения.
+                if (apiGenre.isEmpty()) {
+                    continue;
+                }
+
                 String russianGenre = genreMapping.get(apiGenre);
 
                 if (russianGenre == null) {
