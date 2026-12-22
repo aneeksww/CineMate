@@ -21,9 +21,9 @@ public class ReviewCallbackHandler implements ICallbackHandler {
                 "my_reviews".equals(data)
                         || "write_review".equals(data)
                         || "delete_review_menu".equals(data)
-                        || data.matches("revmovie_[1-9]\\d*")
-                        || data.matches("rating_\\d+")
-                        || data.matches("delreview_[1-9]\\d*")
+                        || data.matches("revmovie_[1-9]\\d{0,8}")
+                        || data.matches("rating_\\d{1,2}")
+                        || data.matches("delreview_[1-9]\\d{0,8}")
         );
     }
 
@@ -61,11 +61,38 @@ public class ReviewCallbackHandler implements ICallbackHandler {
         }
 
         if (data.startsWith("revmovie_")) {
+            if (session.getState() != UserSession.State.AWAITING_REVIEW_MOVIE) {
+                session.clearAll();
+                return BotResponse.photo(
+                        "images/action_cancelled.jpg",
+                        "Сначала выбери фильм для отзыва.",
+                        BotKeyboards.backKeyboard()
+                );
+            }
+
             int movieId = Integer.parseInt(data.substring("revmovie_".length()));
+
+            boolean movieBelongsToUser = reviewService.getUserMoviesForReview(userId)
+                    .stream()
+                    .anyMatch(movie -> movie.getId() == movieId);
+
+            if (!movieBelongsToUser) {
+                session.clearAll();
+                return BotResponse.photo(
+                        "images/action_cancelled.jpg",
+                        "Этот фильм отсутствует в твоей подборке. Выбери фильм заново.",
+                        BotKeyboards.backKeyboard()
+                );
+            }
+
             session.setTempMovieId(movieId);
             session.setState(UserSession.State.AWAITING_REVIEW_RATING);
-            return BotResponse.photo("images/rating.jpg",
-                    "⭐ Поставьте оценку фильму от 1 до 10:", ratingKeyboard());
+
+            return BotResponse.photo(
+                    "images/rating.jpg",
+                    "⭐ Поставьте оценку фильму от 1 до 10:",
+                    ratingKeyboard()
+            );
         }
 
         if (data.startsWith("rating_")) {

@@ -74,10 +74,21 @@ public class BotLogic {
         }
 
         if ("confirm_add_movie".equals(data)) {
-            ApiMovie apiMovie = session(userId).getTempApiMovie();
-            if (apiMovie == null) {
-                return BotResponse.textOnly("Не удалось сохранить фильм. Попробуй ещё раз.");
+            UserSession currentSession = session(userId);
+
+            if (currentSession.getState() != UserSession.State.AWAITING_MOVIE_CONFIRMATION
+                    || currentSession.getTempApiMovie() == null) {
+                currentSession.clearAll();
+
+                return BotResponse.photo(
+                        "images/action_cancelled.jpg",
+                        "Сначала найди фильм и подтверди его добавление.",
+                        BotKeyboards.mainMenu()
+                );
             }
+
+            ApiMovie apiMovie = currentSession.getTempApiMovie();
+
             SaveMovieResult saveResult = movieService.saveMovie(apiMovie);
             if (!saveResult.isSuccess()) {
                 return BotResponse.textOnly("Не удалось сохранить фильм. Попробуй ещё раз.");
@@ -85,7 +96,7 @@ public class BotLogic {
 
             int movieId = saveResult.getMovieId();
             AddMovieResult result = movieService.addMovie(userId, movieId);
-            session(userId).clearAll();
+            currentSession.clearAll();
 
             String message = switch (result) {
                 case ADDED -> "✅ Фильм добавлен в твою подборку!";
@@ -93,7 +104,11 @@ public class BotLogic {
                 case ERROR -> "Не удалось добавить фильм. Попробуй ещё раз.";
             };
 
-            return BotResponse.photo("images/welcome.jpg", message, BotKeyboards.mainMenu());
+            return BotResponse.photo(
+                    "images/welcome.jpg",
+                    message,
+                    BotKeyboards.mainMenu()
+            );
         }
 
         UserSession session = session(userId);

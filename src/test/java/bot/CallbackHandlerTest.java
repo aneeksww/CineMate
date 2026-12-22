@@ -105,6 +105,11 @@ class CallbackHandlerTest {
     @Test
     void testCollectionCallbackHandlerDeleteMovieClearsState() {
         CollectionService service = mock(CollectionService.class);
+
+        when(service.getUserMoviesList(1L)).thenReturn(
+                List.of(new Movie(5, "Matrix", "Фантастика", "desc", "8.7"))
+        );
+
         when(service.deleteFromUserCollection(1L, 5))
                 .thenReturn("Фильм удалён.");
 
