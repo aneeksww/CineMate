@@ -1,8 +1,8 @@
+
 package bot;
 
 import model.Movie;
 import service.ImportResult;
-import model.Review;
 import repository.AddMovieResult;
 import org.junit.jupiter.api.Test;
 import service.CollectionService;
@@ -16,7 +16,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class CallbackHandlerTest {
-
 
     @Test
     void testReviewCallbackHandlerRejectsDeleteWithoutMenu() {
@@ -150,12 +149,9 @@ class CallbackHandlerTest {
         assertTrue(response.getText().contains("Сначала выбери фильм"));
     }
 
-
     @Test
     void testReviewCallbackHandlerDeleteReview() {
         ReviewService service = mock(ReviewService.class);
-
-        when(service.userOwnsReview(1L, 5)).thenReturn(true);
 
         when(service.deleteReview(1L, 5))
                 .thenReturn("🗑 Отзыв удалён.");
@@ -170,12 +166,29 @@ class CallbackHandlerTest {
         assertTrue(response.getText().contains("удалён"));
         assertEquals(UserSession.State.NONE, session.getState());
 
-        verify(service).userOwnsReview(1L, 5);
+        verify(service, never()).userOwnsReview(1L, 5);
         verify(service).deleteReview(1L, 5);
-
         verify(service, never()).getUserReviewsList(1L);
     }
 
+    @Test
+    void testReviewCallbackHandlerDeleteReviewNotFound() {
+        ReviewService service = mock(ReviewService.class);
+
+        when(service.deleteReview(1L, 5))
+                .thenReturn("Отзыв не найден.");
+
+        ReviewCallbackHandler handler = new ReviewCallbackHandler(service);
+
+        UserSession session = new UserSession();
+        session.setState(UserSession.State.AWAITING_REVIEW_DELETE);
+
+        BotResponse response = handler.handle(1L, "delreview_5", session);
+
+        assertTrue(response.getText().contains("не найден"));
+        verify(service).deleteReview(1L, 5);
+        verify(service, never()).userOwnsReview(1L, 5);
+    }
 
     @Test
     void testBaseMovieCallbackHandlerCanHandle() {
@@ -225,15 +238,12 @@ class CallbackHandlerTest {
         assertFalse(handler.canHandle("delete_"));
     }
 
-
     @Test
     void testCollectionCallbackHandlerDeleteMovieClearsState() {
         CollectionService service = mock(CollectionService.class);
 
-        when(service.userHasMovie(1L, 5)).thenReturn(true);
-
         when(service.deleteFromUserCollection(1L, 5))
-                .thenReturn("Фильм удалён.");
+                .thenReturn("Фильм удален из подборки.");
 
         CollectionCallbackHandler handler = new CollectionCallbackHandler(
                 "test_bot",
@@ -246,11 +256,34 @@ class CallbackHandlerTest {
 
         BotResponse response = handler.handle(1L, "delete_5", session);
 
-        assertTrue(response.getText().contains("удалён"));
+        assertTrue(response.getText().contains("удален"));
         assertEquals(UserSession.State.NONE, session.getState());
 
-        verify(service).userHasMovie(1L, 5);
+        verify(service, never()).userHasMovie(1L, 5);
         verify(service).deleteFromUserCollection(1L, 5);
+    }
+
+    @Test
+    void testCollectionCallbackHandlerDeleteMovieNotFound() {
+        CollectionService service = mock(CollectionService.class);
+
+        when(service.deleteFromUserCollection(1L, 5))
+                .thenReturn("Фильм не найден в подборке.");
+
+        CollectionCallbackHandler handler = new CollectionCallbackHandler(
+                "test_bot",
+                service,
+                mock(SharedCollectionService.class)
+        );
+
+        UserSession session = new UserSession();
+        session.setState(UserSession.State.AWAITING_DELETE);
+
+        BotResponse response = handler.handle(1L, "delete_5", session);
+
+        assertTrue(response.getText().contains("не найден"));
+        verify(service).deleteFromUserCollection(1L, 5);
+        verify(service, never()).userHasMovie(1L, 5);
     }
 
     @Test
@@ -286,30 +319,7 @@ class CallbackHandlerTest {
         assertTrue(response.getText().contains("Импорт"));
         verify(sharedService).importSharedCollectionResult("abc", 1L);
     }
-    @Test
-    void testCollectionCallbackHandlerCannotDeleteMovieNotInUserCollection() {
-        CollectionService service = mock(CollectionService.class);
 
-        when(service.userHasMovie(1L, 5)).thenReturn(false);
-
-        when(service.getUserMoviesList(1L)).thenReturn(
-                List.of(new Movie(10, "Inception", "Фантастика", "desc", "8.8"))
-        );
-
-        CollectionCallbackHandler handler = new CollectionCallbackHandler(
-                "test_bot",
-                service,
-                mock(SharedCollectionService.class)
-        );
-
-        UserSession session = new UserSession();
-        session.setState(UserSession.State.AWAITING_DELETE);
-
-        BotResponse response = handler.handle(1L, "delete_5", session);
-
-        verify(service, never()).deleteFromUserCollection(1L, 5);
-        assertEquals(UserSession.State.NONE, session.getState());
-    }
     @Test
     void testCollectionCallbackHandlerRejectsDeleteWithoutAwaitingState() {
         CollectionService service = mock(CollectionService.class);
@@ -322,10 +332,10 @@ class CallbackHandlerTest {
 
         UserSession session = new UserSession();
 
-        BotResponse response = handler.handle(1L, "delete_5", session);
+        handler.handle(1L, "delete_5", session);
 
         verify(service, never()).deleteFromUserCollection(anyLong(), anyInt());
+        verify(service, never()).userHasMovie(anyLong(), anyInt());
         assertEquals(UserSession.State.NONE, session.getState());
     }
-
 }

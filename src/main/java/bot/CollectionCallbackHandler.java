@@ -120,19 +120,6 @@ public class CollectionCallbackHandler implements ICallbackHandler {
                     data.substring("delete_".length())
             );
 
-            boolean movieBelongsToUser =
-                    collectionService.userHasMovie(userId, movieId);
-
-            if (!movieBelongsToUser) {
-                session.clearAll();
-
-                return BotResponse.photo(
-                        "images/action_cancelled.jpg",
-                        "Этот фильм отсутствует в твоей подборке. Обнови список фильмов.",
-                        BotKeyboards.backKeyboard()
-                );
-            }
-
             String result =
                     collectionService.deleteFromUserCollection(
                             userId,

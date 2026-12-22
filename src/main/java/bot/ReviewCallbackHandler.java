@@ -185,19 +185,6 @@ public class ReviewCallbackHandler implements ICallbackHandler {
 
             int reviewId = Integer.parseInt(data.substring("delreview_".length()));
 
-            boolean reviewBelongsToUser =
-                    reviewService.userOwnsReview(userId, reviewId);
-
-            if (!reviewBelongsToUser) {
-                session.clearAll();
-
-                return BotResponse.photo(
-                        "images/action_cancelled.jpg",
-                        "Этот отзыв отсутствует в твоём списке.",
-                        BotKeyboards.backKeyboard()
-                );
-            }
-
             String result = reviewService.deleteReview(userId, reviewId);
 
             session.clearAll();
