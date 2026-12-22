@@ -1,4 +1,3 @@
-
 package bot;
 
 import api.ExternalMovieApi;
@@ -14,26 +13,36 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import repository.SqliteMovieRepository;
+import repository.SqliteUserRepository;
 import service.*;
 
 public class Main {
 
     private static final Logger log = LoggerFactory.getLogger(Main.class);
 
-    public static void main(String[] args) throws TelegramApiException, SQLException {
+    public static void main(String[] args)
+            throws TelegramApiException, SQLException {
 
         String botToken = System.getenv("BOT_TOKEN");
         String omdbApiKey = System.getenv("OMDB_API_KEY");
         String botUsername = System.getenv("BOT_USERNAME");
 
         if (botToken == null || botToken.isBlank()) {
-            throw new IllegalStateException("Не задана переменная окружения BOT_TOKEN.");
+            throw new IllegalStateException(
+                    "Не задана переменная окружения BOT_TOKEN."
+            );
         }
+
         if (omdbApiKey == null || omdbApiKey.isBlank()) {
-            throw new IllegalStateException("Не задана переменная окружения OMDB_API_KEY.");
+            throw new IllegalStateException(
+                    "Не задана переменная окружения OMDB_API_KEY."
+            );
         }
+
         if (botUsername == null || botUsername.isBlank()) {
-            throw new IllegalStateException("Не задана переменная окружения BOT_USERNAME.");
+            throw new IllegalStateException(
+                    "Не задана переменная окружения BOT_USERNAME."
+            );
         }
 
         DBConnection dbConnection = new DBConnection();
@@ -47,10 +56,14 @@ public class Main {
             return;
         }
 
-        ExternalMovieApi externalMovieApi = new ExternalMovieApi(omdbApiKey);
+        ExternalMovieApi externalMovieApi =
+                new ExternalMovieApi(omdbApiKey);
 
         SqliteMovieRepository movieRepository =
                 new SqliteMovieRepository(dbConnection);
+
+        SqliteUserRepository userRepository =
+                new SqliteUserRepository(dbConnection);
 
         MovieService movieService =
                 new MovieService(movieRepository, externalMovieApi);
@@ -64,7 +77,7 @@ public class Main {
         SharedCollectionService sharedCollectionService =
                 new SharedCollectionService(dbConnection);
 
-        UserData userData = new UserData(dbConnection);
+        UserData userData = new UserData(userRepository);
 
         MovieDatabaseInitializer initializer =
                 new MovieDatabaseInitializer(movieService);
