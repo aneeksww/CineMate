@@ -30,6 +30,18 @@ class MovieServiceTest {
     private MovieService createService() {
         return new MovieService(mockRepository, mockExternalApi);
     }
+    @Test
+    void testSearchMovieByTitleWhenIOExceptionReturnsError() throws Exception {
+        when(mockExternalApi.searchMovie("Matrix"))
+                .thenThrow(new IOException("Network error"));
+
+        MovieService service = createService();
+
+        MovieSearchResult result = service.searchMovieByTitle("Matrix");
+
+        assertEquals(MovieSearchStatus.ERROR, result.getStatus());
+        assertNull(result.getMovie());
+    }
 
     @Test
     void testGetGenresReturnsRepositoryGenres() {

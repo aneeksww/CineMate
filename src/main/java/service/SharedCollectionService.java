@@ -64,14 +64,26 @@ public class SharedCollectionService {
 
     // Проверка существования токена
     public boolean tokenExists(String token) {
-        String sql = "SELECT 1 FROM shared_collections WHERE token = ?";
+
+        if (token == null || token.isBlank()) {
+            return false;
+        }
+
+        String sql = """
+                SELECT 1
+                FROM shared_collections
+                WHERE token = ?
+                """;
 
         try (Connection connection = dbConnection.getConnection();
              PreparedStatement stmt = connection.prepareStatement(sql)) {
+
             stmt.setString(1, token);
+
             try (ResultSet rs = stmt.executeQuery()) {
                 return rs.next();
             }
+
         } catch (SQLException e) {
             logger.error("Ошибка при проверке токена", e);
             return false;
@@ -80,6 +92,10 @@ public class SharedCollectionService {
 
     // Получение фильмов владельца по токену
     public List<Movie> getSharedMovies(String token) {
+
+        if (token == null || token.isBlank()) {
+            return new ArrayList<>();
+        }
 
         String sql = """
                 SELECT m.id, m.title, m.description, m.imdb_rating
@@ -118,45 +134,80 @@ public class SharedCollectionService {
     }
 
     // Импорт всей чужой коллекции
-    public ImportResult importSharedCollectionResult(String token, long recipientId) {
+    public ImportResult importSharedCollectionResult(
+            String token,
+            long recipientId
+    ) {
+
+        if (token == null || token.isBlank()) {
+            return ImportResult.TOKEN_NOT_FOUND;
+        }
 
         String checkSql = """
-            SELECT owner_tg_id
-            FROM shared_collections
-            WHERE token = ?
-            """;
+                SELECT owner_tg_id
+                FROM shared_collections
+                WHERE token = ?
+                """;
 
         String importSql = """
-            INSERT OR IGNORE INTO user_movies (tg_id, movie_id)
-            SELECT ?, um.movie_id
-            FROM user_movies um
-            JOIN shared_collections sc
-                ON sc.owner_tg_id = um.tg_id
-            WHERE sc.token = ?
-            """;
+                INSERT OR IGNORE INTO user_movies (tg_id, movie_id)
+                SELECT ?, um.movie_id
+                FROM user_movies um
+                JOIN shared_collections sc
+                    ON sc.owner_tg_id = um.tg_id
+                WHERE sc.token = ?
+                """;
 
         try (Connection connection = dbConnection.getConnection()) {
 
-            try (PreparedStatement checkStmt = connection.prepareStatement(checkSql)) {
-                checkStmt.setString(1, token);
+            // Проверка токена и импорт выполняются в одной транзакции.
+            connection.setAutoCommit(false);
 
-                try (ResultSet rs = checkStmt.executeQuery()) {
-                    if (!rs.next()) {
-                        return ImportResult.TOKEN_NOT_FOUND;
-                    }
+            try {
+                long ownerId;
 
-                    if (rs.getLong("owner_tg_id") == recipientId) {
-                        return ImportResult.OWN_COLLECTION;
+                try (PreparedStatement checkStmt =
+                             connection.prepareStatement(checkSql)) {
+
+                    checkStmt.setString(1, token);
+
+                    try (ResultSet rs = checkStmt.executeQuery()) {
+                        if (!rs.next()) {
+                            connection.rollback();
+                            return ImportResult.TOKEN_NOT_FOUND;
+                        }
+
+                        ownerId = rs.getLong("owner_tg_id");
                     }
                 }
-            }
 
-            try (PreparedStatement importStmt = connection.prepareStatement(importSql)) {
-                importStmt.setLong(1, recipientId);
-                importStmt.setString(2, token);
-                importStmt.executeUpdate();
+                if (ownerId == recipientId) {
+                    connection.rollback();
+                    return ImportResult.OWN_COLLECTION;
+                }
+
+                int importedCount;
+
+                try (PreparedStatement importStmt =
+                             connection.prepareStatement(importSql)) {
+
+                    importStmt.setLong(1, recipientId);
+                    importStmt.setString(2, token);
+
+                    importedCount = importStmt.executeUpdate();
+                }
+
+                connection.commit();
+
+                if (importedCount == 0) {
+                    return ImportResult.NO_NEW_MOVIES;
+                }
 
                 return ImportResult.SUCCESS;
+
+            } catch (SQLException e) {
+                connection.rollback();
+                throw e;
             }
 
         } catch (SQLException e) {
