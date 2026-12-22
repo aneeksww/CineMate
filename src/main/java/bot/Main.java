@@ -5,20 +5,24 @@ import data.UserData;
 import database.DBConnection;
 import org.telegram.telegrambots.longpolling.TelegramBotsLongPollingApplication;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import repository.SqliteMovieRepository;
+import repository.SqliteSharedCollectionRepository;
+import repository.SqliteUserRepository;
+import service.CollectionService;
+import service.MovieDatabaseInitializer;
+import service.MovieService;
+import service.ReviewService;
+import service.SharedCollectionService;
 
 import java.sql.Connection;
 import java.sql.SQLException;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import repository.SqliteMovieRepository;
-import repository.SqliteUserRepository;
-import service.*;
-
 public class Main {
 
-    private static final Logger log = LoggerFactory.getLogger(Main.class);
+    private static final Logger log =
+            LoggerFactory.getLogger(Main.class);
 
     public static void main(String[] args)
             throws TelegramApiException, SQLException {
@@ -65,6 +69,9 @@ public class Main {
         SqliteUserRepository userRepository =
                 new SqliteUserRepository(dbConnection);
 
+        SqliteSharedCollectionRepository sharedCollectionRepository =
+                new SqliteSharedCollectionRepository(dbConnection);
+
         MovieService movieService =
                 new MovieService(movieRepository, externalMovieApi);
 
@@ -75,7 +82,7 @@ public class Main {
                 new ReviewService(movieRepository);
 
         SharedCollectionService sharedCollectionService =
-                new SharedCollectionService(dbConnection);
+                new SharedCollectionService(sharedCollectionRepository);
 
         UserData userData = new UserData(userRepository);
 
