@@ -90,6 +90,10 @@ class CallbackHandlerTest {
                 mock(CollectionService.class),
                 mock(SharedCollectionService.class));
 
+        assertFalse(handler.canHandle(null));
+        assertFalse(handler.canHandle("delete_0"));
+        assertFalse(handler.canHandle("delete_abc"));
+        assertFalse(handler.canHandle("delete_1234567890"));
         assertTrue(handler.canHandle("my_movies"));
         assertTrue(handler.canHandle("random_mine"));
         assertTrue(handler.canHandle("delete_movie_menu"));
@@ -162,4 +166,44 @@ class CallbackHandlerTest {
         assertTrue(response.getText().contains("Импорт"));
         verify(sharedService).importSharedCollectionResult("abc", 1L);
     }
+    @Test
+    void testCollectionCallbackHandlerCannotDeleteMovieNotInUserCollection() {
+        CollectionService service = mock(CollectionService.class);
+
+        when(service.getUserMoviesList(1L)).thenReturn(
+                List.of(new Movie(10, "Inception", "Фантастика", "desc", "8.8"))
+        );
+
+        CollectionCallbackHandler handler = new CollectionCallbackHandler(
+                "test_bot",
+                service,
+                mock(SharedCollectionService.class)
+        );
+
+        UserSession session = new UserSession();
+        session.setState(UserSession.State.AWAITING_DELETE);
+
+        BotResponse response = handler.handle(1L, "delete_5", session);
+
+        verify(service, never()).deleteFromUserCollection(1L, 5);
+        assertEquals(UserSession.State.NONE, session.getState());
+    }
+    @Test
+    void testCollectionCallbackHandlerRejectsDeleteWithoutAwaitingState() {
+        CollectionService service = mock(CollectionService.class);
+
+        CollectionCallbackHandler handler = new CollectionCallbackHandler(
+                "test_bot",
+                service,
+                mock(SharedCollectionService.class)
+        );
+
+        UserSession session = new UserSession();
+
+        BotResponse response = handler.handle(1L, "delete_5", session);
+
+        verify(service, never()).deleteFromUserCollection(anyLong(), anyInt());
+        assertEquals(UserSession.State.NONE, session.getState());
+    }
+
 }
