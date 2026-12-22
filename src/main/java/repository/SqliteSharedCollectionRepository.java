@@ -1,3 +1,4 @@
+
 package repository;
 
 import database.DBConnection;
@@ -96,13 +97,7 @@ public class SqliteSharedCollectionRepository
 
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {
-                    movies.add(new Movie(
-                            rs.getInt("id"),
-                            rs.getString("title"),
-                            "Неизвестно",
-                            rs.getString("description"),
-                            String.valueOf(rs.getDouble("imdb_rating"))
-                    ));
+                    movies.add(MovieRowMapper.map(rs));
                 }
             }
 

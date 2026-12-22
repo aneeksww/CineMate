@@ -1,3 +1,4 @@
+
 package repository;
 
 import database.DBConnection;
@@ -83,7 +84,7 @@ public class SqliteMovieRepository implements IMovieRepository {
     @Override
     public List<Movie> getTopMoviesByGenreList(int genreId) {
         String sql = """
-                SELECT m.id, m.title, m.imdb_rating
+                SELECT m.id, m.title, m.description, m.imdb_rating
                 FROM movies m
                 JOIN movie_genres mg ON mg.movie_id = m.id
                 WHERE m.source = 'API'
@@ -102,13 +103,7 @@ public class SqliteMovieRepository implements IMovieRepository {
 
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {
-                    movies.add(new Movie(
-                            rs.getInt("id"),
-                            rs.getString("title"),
-                            "Неизвестно",
-                            "",
-                            String.valueOf(rs.getDouble("imdb_rating"))
-                    ));
+                    movies.add(MovieRowMapper.map(rs));
                 }
             }
 
@@ -138,13 +133,7 @@ public class SqliteMovieRepository implements IMovieRepository {
 
             try (ResultSet rs = stmt.executeQuery()) {
                 if (rs.next()) {
-                    return new Movie(
-                            rs.getInt("id"),
-                            rs.getString("title"),
-                            "Неизвестно",
-                            rs.getString("description"),
-                            String.valueOf(rs.getDouble("imdb_rating"))
-                    );
+                    return MovieRowMapper.map(rs);
                 }
             }
 
@@ -413,13 +402,7 @@ public class SqliteMovieRepository implements IMovieRepository {
 
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {
-                    movies.add(new Movie(
-                            rs.getInt("id"),
-                            rs.getString("title"),
-                            "Неизвестно",
-                            rs.getString("description"),
-                            String.valueOf(rs.getDouble("imdb_rating"))
-                    ));
+                    movies.add(MovieRowMapper.map(rs));
                 }
             }
 
@@ -448,13 +431,7 @@ public class SqliteMovieRepository implements IMovieRepository {
 
             try (ResultSet rs = stmt.executeQuery()) {
                 if (rs.next()) {
-                    return new Movie(
-                            rs.getInt("id"),
-                            rs.getString("title"),
-                            "Неизвестно",
-                            rs.getString("description"),
-                            String.valueOf(rs.getDouble("imdb_rating"))
-                    );
+                    return MovieRowMapper.map(rs);
                 }
             }
 
@@ -543,13 +520,7 @@ public class SqliteMovieRepository implements IMovieRepository {
 
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {
-                    movies.add(new Movie(
-                            rs.getInt("id"),
-                            rs.getString("title"),
-                            "Неизвестно",
-                            rs.getString("description"),
-                            String.valueOf(rs.getDouble("imdb_rating"))
-                    ));
+                    movies.add(MovieRowMapper.map(rs));
                 }
             }
 
