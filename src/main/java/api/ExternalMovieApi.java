@@ -1,19 +1,19 @@
-
 package api;
-
-import java.net.http.HttpClient;
-import java.net.URI;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import model.ApiMovie;
 
-public class ExternalMovieApi {
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+
+public class ExternalMovieApi implements IMovieApi {
 
     private final HttpClient client;
     private final String apiKey;
@@ -21,13 +21,21 @@ public class ExternalMovieApi {
     private final String apiUrl;
 
     public ExternalMovieApi(String apiKey) {
-        this(apiKey, HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(10))
-                .build(), "https://www.omdbapi.com/");
+        this(
+                apiKey,
+                HttpClient.newBuilder()
+                        .connectTimeout(Duration.ofSeconds(10))
+                        .build(),
+                "https://www.omdbapi.com/"
+        );
     }
 
-    // Конструктор для тестирования
-    public ExternalMovieApi(String apiKey, HttpClient client, String apiUrl) {
+    // Конструктор для тестирования.
+    public ExternalMovieApi(
+            String apiKey,
+            HttpClient client,
+            String apiUrl
+    ) {
         if (apiKey == null || apiKey.trim().isEmpty()) {
             throw new IllegalStateException("OMDb API key not found!");
         }
@@ -37,18 +45,24 @@ public class ExternalMovieApi {
         this.apiUrl = apiUrl;
     }
 
+    @Override
     public ApiMovie searchMovie(String title)
-            throws java.io.IOException, InterruptedException {
+            throws IOException, InterruptedException {
 
         if (title == null || title.isBlank()) {
             return null;
         }
 
-        String encodedTitle = URLEncoder.encode(title, StandardCharsets.UTF_8);
+        String encodedTitle = URLEncoder.encode(
+                title,
+                StandardCharsets.UTF_8
+        );
 
         String separator = apiUrl.contains("?") ? "&" : "?";
+
         String url = apiUrl + separator
-                + "apikey=" + apiKey + "&t=" + encodedTitle;
+                + "apikey=" + apiKey
+                + "&t=" + encodedTitle;
 
         URI uri = URI.create(url);
 
@@ -65,14 +79,17 @@ public class ExternalMovieApi {
 
         if (response.statusCode() != 200) {
             throw new IllegalStateException(
-                    "OMDb API returned HTTP status: " + response.statusCode()
+                    "OMDb API returned HTTP status: "
+                            + response.statusCode()
             );
         }
 
         JsonNode json = mapper.readTree(response.body());
 
         if (json == null || json.isEmpty()) {
-            throw new IllegalStateException("OMDb API returned an empty response.");
+            throw new IllegalStateException(
+                    "OMDb API returned an empty response."
+            );
         }
 
         JsonNode responseNode = json.get("Response");
@@ -113,7 +130,9 @@ public class ExternalMovieApi {
     private String getField(JsonNode json, String field) {
         JsonNode value = json.get(field);
 
-        if (value == null || value.isNull() || value.asText().equals("N/A")) {
+        if (value == null
+                || value.isNull()
+                || value.asText().equals("N/A")) {
             return "";
         }
 

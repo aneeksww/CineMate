@@ -1,30 +1,36 @@
 package service;
 
-import api.ExternalMovieApi;
+import api.IMovieApi;
 import database.DBConnection;
 import model.ApiMovie;
 import model.Movie;
-import repository.IMovieRepository;
-import repository.SqliteMovieRepository;
 import repository.AddMovieResult;
+import repository.IMovieRepository;
 import repository.SaveMovieResult;
+import repository.SqliteMovieRepository;
+
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
-
-
 
 public class MovieService {
 
     private final IMovieRepository movieRepository;
-    private final ExternalMovieApi externalMovieApi;
+    private final IMovieApi movieApi;
 
-    public MovieService(IMovieRepository movieRepository, ExternalMovieApi externalMovieApi) {
+    public MovieService(
+            IMovieRepository movieRepository,
+            IMovieApi movieApi
+    ) {
         this.movieRepository = movieRepository;
-        this.externalMovieApi = externalMovieApi;
+        this.movieApi = movieApi;
     }
 
-    public MovieService(DBConnection dbConnection, ExternalMovieApi externalMovieApi) {
-        this(new SqliteMovieRepository(dbConnection), externalMovieApi);
+    public MovieService(
+            DBConnection dbConnection,
+            IMovieApi movieApi
+    ) {
+        this(new SqliteMovieRepository(dbConnection), movieApi);
     }
 
     public Map<Integer, String> getGenres() {
@@ -51,24 +57,35 @@ public class MovieService {
         return movieRepository.addMovie(userId, movieId);
     }
 
-
-
     public MovieSearchResult searchMovieByTitle(String title) {
         try {
-            ApiMovie movie = externalMovieApi.searchMovie(title);
+            ApiMovie movie = movieApi.searchMovie(title);
 
             if (movie == null) {
-                return new MovieSearchResult(MovieSearchStatus.NOT_FOUND, null);
+                return new MovieSearchResult(
+                        MovieSearchStatus.NOT_FOUND,
+                        null
+                );
             }
 
-            return new MovieSearchResult(MovieSearchStatus.FOUND, movie);
+            return new MovieSearchResult(
+                    MovieSearchStatus.FOUND,
+                    movie
+            );
 
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return new MovieSearchResult(MovieSearchStatus.ERROR, null);
 
-        } catch (java.io.IOException | IllegalStateException e) {
-            return new MovieSearchResult(MovieSearchStatus.ERROR, null);
+            return new MovieSearchResult(
+                    MovieSearchStatus.ERROR,
+                    null
+            );
+
+        } catch (IOException | IllegalStateException e) {
+            return new MovieSearchResult(
+                    MovieSearchStatus.ERROR,
+                    null
+            );
         }
     }
 
