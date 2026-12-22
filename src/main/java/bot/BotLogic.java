@@ -1,3 +1,4 @@
+
 package bot;
 
 import model.Movie;
@@ -112,6 +113,16 @@ public class BotLogic {
         );
     }
 
+    private BotResponse cancelInput(long userId, String message) {
+        session(userId).clearAll();
+
+        return BotResponse.photo(
+                "images/action_cancelled.jpg",
+                message,
+                BotKeyboards.mainMenu()
+        );
+    }
+
     private BotResponse handleHelp() {
         return BotResponse.photo(
                 "images/help.jpg",
@@ -180,218 +191,221 @@ public class BotLogic {
         }
 
         if (text.equals("/start") || text.startsWith("/start ")) {
-            userData.saveUser(userId, username);
-            session(userId).clearAll();
-
-            String[] parts = text.trim().split("\\s+", 2);
-
-            if (parts.length == 2 && parts[1].startsWith("share_")) {
-                String token = parts[1].substring("share_".length());
-
-                if (!sharedCollectionService.tokenExists(token)) {
-                    return BotResponse.photo(
-                            "images/welcome.jpg",
-                            "Ссылка недействительна или была отозвана.",
-                            BotKeyboards.mainMenu()
-                    );
-                }
-
-                List<Movie> movies = sharedCollectionService.getSharedMovies(token);
-
-                if (movies == null) {
-                    return BotResponse.photo(
-                            "images/welcome.jpg",
-                            "Не удалось загрузить подборку. Попробуй позже.",
-                            BotKeyboards.mainMenu()
-                    );
-                }
-
-                if (movies.isEmpty()) {
-                    return BotResponse.photo(
-                            "images/welcome.jpg",
-                            "Эта подборка пока пуста.",
-                            BotKeyboards.mainMenu()
-                    );
-                }
-
-                StringBuilder sb = new StringBuilder();
-                sb.append("🎬 <b>Подборка пользователя CineMate</b>\n\n");
-
-                for (Movie movie : movies) {
-                    sb.append("• ")
-                            .append(HtmlUtils.escape(movie.getTitle()))
-                            .append("\n");
-                }
-
-                sb.append("\nДобавить все эти фильмы в свою подборку?");
-
-                return BotResponse.photo(
-                        "images/my_movies.jpg",
-                        sb.toString(),
-                        List.of(
-                                List.of(new Button(
-                                        "➕ Добавить всю подборку",
-                                        "import_shared_" + token
-                                )),
-                                List.of(new Button(
-                                        "⬅ Главное меню",
-                                        "main_menu"
-                                ))
-                        )
-                );
-            }
-
-            String helloText = "👋 <b>Привет!</b> Я — <b>CineMate</b>.\n\n"
-                    + "Твой личный кино-помощник. Здесь ты можешь собирать фильмы в свою подборку, "
-                    + "искать случайные картины и оставлять отзывы.\n\n"
-                    + "👇 <i>Выбирай действие в меню ниже:</i>";
-
-            return BotResponse.photo(
-                    "images/welcome.jpg",
-                    helloText,
-                    BotKeyboards.mainMenu()
-            );
+            return handleStart(userId, username, text);
         }
 
         if (text.equals("/help")
                 || text.startsWith("/help@")
                 || text.startsWith("/help ")) {
-            return BotResponse.photo(
-                    "images/help.jpg",
-                    getHelpText(),
-                    BotKeyboards.backKeyboard()
-            );
+            return handleHelp();
         }
 
         if (session(userId).getState() == UserSession.State.AWAITING_TITLE) {
-
-            if (text.startsWith("/")) {
-                session(userId).clearAll();
-                return BotResponse.photo(
-                        "images/action_cancelled.jpg",
-                        "🚫 Добавление отменено.",
-                        BotKeyboards.mainMenu()
-                );
-            }
-
-            String title = text.trim();
-
-            if (title.isEmpty()) {
-                return BotResponse.photo(
-                        "images/add_movie.jpg",
-                        "⚠️ Введи название фильма.",
-                        BotKeyboards.backWithAddKeyboard()
-                );
-            }
-
-            MovieSearchResult searchResult =
-                    movieService.searchMovieByTitle(title);
-
-            if (searchResult == null || searchResult.getStatus() == null) {
-                return BotResponse.photo(
-                        "images/add_movie.jpg",
-                        "⚠️ Не удалось выполнить поиск. Попробуй ещё раз позже.",
-                        BotKeyboards.backWithAddKeyboard()
-                );
-            }
-
-            if (searchResult.getStatus() == MovieSearchStatus.NOT_FOUND) {
-                return BotResponse.photo(
-                        "images/add_movie.jpg",
-                        "😔 Фильм не найден. Проверь название и попробуй ещё раз.",
-                        BotKeyboards.backWithAddKeyboard()
-                );
-            }
-
-            if (searchResult.getStatus() == MovieSearchStatus.ERROR) {
-                return BotResponse.photo(
-                        "images/add_movie.jpg",
-                        "⚠️ Сервис поиска временно недоступен. Попробуй ещё раз позже.",
-                        BotKeyboards.backWithAddKeyboard()
-                );
-            }
-
-            ApiMovie apiMovie = searchResult.getMovie();
-
-            if (apiMovie == null) {
-                return BotResponse.photo(
-                        "images/add_movie.jpg",
-                        "⚠️ Не удалось получить информацию о фильме. Попробуй ещё раз.",
-                        BotKeyboards.backWithAddKeyboard()
-                );
-            }
-
-            session(userId).setTempApiMovie(apiMovie);
-            session(userId).setState(
-                    UserSession.State.AWAITING_MOVIE_CONFIRMATION
-            );
-
-            String description = apiMovie.getDescription();
-
-            if (description == null || description.equals("N/A")) {
-                description = "Описание отсутствует.";
-            }
-
-            String result = "🎬 <b>"
-                    + HtmlUtils.escape(apiMovie.getTitle())
-                    + "</b>\n\n"
-                    + "📅 Год: "
-                    + HtmlUtils.escape(apiMovie.getYear())
-                    + "\n"
-                    + "⭐ IMDb: "
-                    + HtmlUtils.escape(apiMovie.getRating())
-                    + "\n\n"
-                    + HtmlUtils.escape(description)
-                    + "\n\nДобавить этот фильм в свою подборку?";
-
-            return BotResponse.photo(
-                    "images/add_movie.jpg",
-                    result,
-                    confirmMovieKeyboard()
-            );
+            return handleMovieTitleInput(userId, text);
         }
 
         if (session(userId).getState()
                 == UserSession.State.AWAITING_REVIEW_COMMENT) {
+            return handleReviewComment(userId, text);
+        }
 
-            if (text.startsWith("/")) {
-                session(userId).clearAll();
-                return BotResponse.photo(
-                        "images/action_cancelled.jpg",
-                        "🚫 Добавление отзыва отменено.",
-                        BotKeyboards.mainMenu()
-                );
-            }
+        return BotResponse.textOnly("Неизвестная команда.");
+    }
 
-            Integer movieId = session(userId).getTempMovieId();
-            Integer rating = session(userId).getTempRating();
+    private BotResponse handleStart(long userId, String username, String text) {
+        userData.saveUser(userId, username);
+        session(userId).clearAll();
 
-            if (movieId == null || rating == null) {
-                session(userId).clearAll();
-                return BotResponse.photo(
-                        "images/action_cancelled.jpg",
-                        "Не удалось сохранить отзыв: фильм или оценка не выбраны.",
-                        BotKeyboards.mainMenu()
-                );
-            }
+        String[] parts = text.trim().split("\\s+", 2);
 
-            String result = reviewService.addReview(
-                    userId,
-                    movieId,
-                    rating,
-                    text
-            );
+        if (parts.length == 2 && parts[1].startsWith("share_")) {
+            String token = parts[1].substring("share_".length());
+            return handleSharedCollection(token);
+        }
 
-            session(userId).clearAll();
+        String helloText = "👋 <b>Привет!</b> Я — <b>CineMate</b>.\n\n"
+                + "Твой личный кино-помощник. Здесь ты можешь собирать фильмы в свою подборку, "
+                + "искать случайные картины и оставлять отзывы.\n\n"
+                + "👇 <i>Выбирай действие в меню ниже:</i>";
 
+        return BotResponse.photo(
+                "images/welcome.jpg",
+                helloText,
+                BotKeyboards.mainMenu()
+        );
+    }
+
+    private BotResponse handleSharedCollection(String token) {
+
+        if (!sharedCollectionService.tokenExists(token)) {
             return BotResponse.photo(
                     "images/welcome.jpg",
-                    result,
+                    "Ссылка недействительна или была отозвана.",
                     BotKeyboards.mainMenu()
             );
         }
 
-        return BotResponse.textOnly("Неизвестная команда.");
+        List<Movie> movies = sharedCollectionService.getSharedMovies(token);
+
+        if (movies == null) {
+            return BotResponse.photo(
+                    "images/welcome.jpg",
+                    "Не удалось загрузить подборку. Попробуй позже.",
+                    BotKeyboards.mainMenu()
+            );
+        }
+
+        if (movies.isEmpty()) {
+            return BotResponse.photo(
+                    "images/welcome.jpg",
+                    "Эта подборка пока пуста.",
+                    BotKeyboards.mainMenu()
+            );
+        }
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("🎬 <b>Подборка пользователя CineMate</b>\n\n");
+
+        for (Movie movie : movies) {
+            sb.append("• ")
+                    .append(HtmlUtils.escape(movie.getTitle()))
+                    .append("\n");
+        }
+
+        sb.append("\nДобавить все эти фильмы в свою подборку?");
+
+        return BotResponse.photo(
+                "images/my_movies.jpg",
+                sb.toString(),
+                List.of(
+                        List.of(new Button(
+                                "➕ Добавить всю подборку",
+                                "import_shared_" + token
+                        )),
+                        List.of(new Button(
+                                "⬅ Главное меню",
+                                "main_menu"
+                        ))
+                )
+        );
+    }
+
+    private BotResponse handleMovieTitleInput(long userId, String text) {
+
+        if (text.startsWith("/")) {
+            return cancelInput(userId, "🚫 Добавление отменено.");
+        }
+
+        String title = text.trim();
+
+        if (title.isEmpty()) {
+            return BotResponse.photo(
+                    "images/add_movie.jpg",
+                    "⚠️ Введи название фильма.",
+                    BotKeyboards.backWithAddKeyboard()
+            );
+        }
+
+        MovieSearchResult searchResult =
+                movieService.searchMovieByTitle(title);
+
+        if (searchResult == null || searchResult.getStatus() == null) {
+            return movieSearchError(
+                    "⚠️ Не удалось выполнить поиск. Попробуй ещё раз позже."
+            );
+        }
+
+        if (searchResult.getStatus() == MovieSearchStatus.NOT_FOUND) {
+            return movieSearchError(
+                    "😔 Фильм не найден. Проверь название и попробуй ещё раз."
+            );
+        }
+
+        if (searchResult.getStatus() == MovieSearchStatus.ERROR) {
+            return movieSearchError(
+                    "⚠️ Сервис поиска временно недоступен. Попробуй ещё раз позже."
+            );
+        }
+
+        ApiMovie apiMovie = searchResult.getMovie();
+
+        if (apiMovie == null) {
+            return movieSearchError(
+                    "⚠️ Не удалось получить информацию о фильме. Попробуй ещё раз."
+            );
+        }
+
+        session(userId).setTempApiMovie(apiMovie);
+        session(userId).setState(
+                UserSession.State.AWAITING_MOVIE_CONFIRMATION
+        );
+
+        String description = apiMovie.getDescription();
+
+        if (description == null || description.equals("N/A")) {
+            description = "Описание отсутствует.";
+        }
+
+        String result = "🎬 <b>"
+                + HtmlUtils.escape(apiMovie.getTitle())
+                + "</b>\n\n"
+                + "📅 Год: "
+                + HtmlUtils.escape(apiMovie.getYear())
+                + "\n"
+                + "⭐ IMDb: "
+                + HtmlUtils.escape(apiMovie.getRating())
+                + "\n\n"
+                + HtmlUtils.escape(description)
+                + "\n\nДобавить этот фильм в свою подборку?";
+
+        return BotResponse.photo(
+                "images/add_movie.jpg",
+                result,
+                confirmMovieKeyboard()
+        );
+    }
+
+    private BotResponse movieSearchError(String message) {
+        return BotResponse.photo(
+                "images/add_movie.jpg",
+                message,
+                BotKeyboards.backWithAddKeyboard()
+        );
+    }
+
+    private BotResponse handleReviewComment(long userId, String text) {
+
+        if (text.startsWith("/")) {
+            return cancelInput(userId, "🚫 Добавление отзыва отменено.");
+        }
+
+        Integer movieId = session(userId).getTempMovieId();
+        Integer rating = session(userId).getTempRating();
+
+        if (movieId == null || rating == null) {
+            session(userId).clearAll();
+
+            return BotResponse.photo(
+                    "images/action_cancelled.jpg",
+                    "Не удалось сохранить отзыв: фильм или оценка не выбраны.",
+                    BotKeyboards.mainMenu()
+            );
+        }
+
+        String result = reviewService.addReview(
+                userId,
+                movieId,
+                rating,
+                text
+        );
+
+        session(userId).clearAll();
+
+        return BotResponse.photo(
+                "images/welcome.jpg",
+                result,
+                BotKeyboards.mainMenu()
+        );
     }
 
     private List<List<Button>> confirmMovieKeyboard() {

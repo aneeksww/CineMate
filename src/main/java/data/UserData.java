@@ -18,7 +18,9 @@ public class UserData {
     }
 
     public void saveUser(long chatId, String username) {
-        String sql = "INSERT OR IGNORE INTO users (tg_id, username) VALUES (?, ?)";
+        String sql = "INSERT INTO users (tg_id, username)\n" +
+                "VALUES (?, ?)\n" +
+                "ON CONFLICT(tg_id) DO UPDATE SET username = excluded.username";
 
         try (Connection connection = dbConnection.getConnection();
              PreparedStatement stmt = connection.prepareStatement(sql)) {
