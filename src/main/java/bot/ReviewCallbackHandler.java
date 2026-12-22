@@ -1,3 +1,4 @@
+
 package bot;
 
 import model.Movie;
@@ -23,7 +24,7 @@ public class ReviewCallbackHandler implements ICallbackHandler {
                         || "delete_review_menu".equals(data)
                         || "cancel_review".equals(data)
                         || data.matches("revmovie_[1-9]\\d{0,8}")
-                        || data.matches("rating_\\d{1,2}")
+                        || data.matches("rating_(?:[1-9]|10)")
                         || data.matches("delreview_[1-9]\\d{0,8}")
         );
     }

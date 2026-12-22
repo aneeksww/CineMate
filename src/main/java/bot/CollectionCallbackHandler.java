@@ -34,7 +34,7 @@ public class CollectionCallbackHandler implements ICallbackHandler {
                         || data.matches("delete_[1-9]\\d{0,8}")
                         || "share_collection".equals(data)
                         || "revoke_share".equals(data)
-                        || data.startsWith("import_shared_")
+                        || data.matches("import_shared_[A-Za-z0-9_-]{1,43}")
         );
     }
 
@@ -44,6 +44,9 @@ public class CollectionCallbackHandler implements ICallbackHandler {
             String data,
             UserSession session
     ) {
+        if (!canHandle(data)) {
+            return BotResponse.textOnly("Неизвестная команда.");
+        }
 
         if ("my_movies".equals(data)) {
             String text = collectionService.getUserMovies(userId);
@@ -204,18 +207,10 @@ public class CollectionCallbackHandler implements ICallbackHandler {
             );
         }
 
-        if (data.startsWith("import_shared_")) {
+        if (data.matches("import_shared_[A-Za-z0-9_-]{1,43}")) {
 
             String token =
                     data.substring("import_shared_".length());
-
-            if (token.isBlank()) {
-                return BotResponse.photo(
-                        "images/welcome.jpg",
-                        "Ссылка недействительна или была отозвана.",
-                        BotKeyboards.mainMenu()
-                );
-            }
 
             ImportResult result =
                     sharedCollectionService.importSharedCollectionResult(

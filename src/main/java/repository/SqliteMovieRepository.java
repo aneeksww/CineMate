@@ -504,31 +504,7 @@ public class SqliteMovieRepository implements IMovieRepository {
 
     @Override
     public List<Movie> getUserMoviesForReview(long userId) {
-        String sql = """
-                SELECT m.id, m.title, m.description, m.imdb_rating
-                FROM movies m
-                JOIN user_movies um ON um.movie_id = m.id
-                WHERE um.tg_id = ?
-                """;
-
-        List<Movie> movies = new ArrayList<>();
-
-        try (Connection conn = dbConnection.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-
-            stmt.setLong(1, userId);
-
-            try (ResultSet rs = stmt.executeQuery()) {
-                while (rs.next()) {
-                    movies.add(MovieRowMapper.map(rs));
-                }
-            }
-
-        } catch (SQLException e) {
-            log.error("Ошибка при получении фильмов для отзыва пользователя {}", userId, e);
-        }
-
-        return movies;
+        return getUserMovies(userId);
     }
 
     @Override

@@ -132,6 +132,11 @@ class CallbackHandlerTest {
         assertFalse(handler.canHandle("revmovie_abc"));
         assertFalse(handler.canHandle("rating_abc"));
         assertFalse(handler.canHandle("delreview_abc"));
+        assertTrue(handler.canHandle("rating_10"));
+        assertFalse(handler.canHandle("rating_0"));
+        assertFalse(handler.canHandle("rating_00"));
+        assertFalse(handler.canHandle("rating_11"));
+        assertFalse(handler.canHandle("rating_99"));
     }
 
     @Test

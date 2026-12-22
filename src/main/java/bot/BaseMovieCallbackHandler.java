@@ -19,15 +19,23 @@ public class BaseMovieCallbackHandler implements ICallbackHandler {
 
     @Override
     public boolean canHandle(String data) {
+        if (data == null) {
+            return false;
+        }
+
         return "local_movies".equals(data)
                 || "random_local".equals(data)
-                || data.startsWith("genre_")
-                || data.startsWith("random_genre_")
-                || data.startsWith("add_from_base_");
+                || data.matches("genre_[1-9]\\d{0,8}")
+                || data.matches("random_genre_[1-9]\\d{0,8}")
+                || data.matches("add_from_base_[1-9]\\d{0,8}");
     }
 
     @Override
     public BotResponse handle(long userId, String data, UserSession session) {
+        if (!canHandle(data)) {
+            return BotResponse.textOnly("Неизвестная команда.");
+        }
+
         if ("local_movies".equals(data)) {
             Map<Integer, String> genres = movieService.getGenres();
 
@@ -65,7 +73,10 @@ public class BaseMovieCallbackHandler implements ICallbackHandler {
         }
 
         if (data.startsWith("genre_")) {
-            int genreId = Integer.parseInt(data.substring("genre_".length()));
+            int genreId = Integer.parseInt(
+                    data.substring("genre_".length())
+            );
+
             List<Movie> movies = movieService.getTopMoviesByGenreList(genreId);
 
             if (movies.isEmpty()) {
