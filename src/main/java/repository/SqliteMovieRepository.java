@@ -13,11 +13,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-
 public class SqliteMovieRepository implements IMovieRepository {
 
     private static final Logger log = LoggerFactory.getLogger(SqliteMovieRepository.class);
@@ -369,6 +364,7 @@ public class SqliteMovieRepository implements IMovieRepository {
             FROM movies m
             JOIN user_movies um ON um.movie_id = m.id
             WHERE um.tg_id = ?
+            ORDER BY m.title
             """;
 
         List<Movie> movies = new ArrayList<>();

@@ -323,6 +323,101 @@ class SqliteMovieRepositoryTest {
         assertNull(movie);
     }
 
+    @Test
+    void getUserMovies_shouldReturnOnlyMoviesOfRequestedUserSortedByTitle()
+            throws Exception {
+
+        long firstUser = 111L;
+        long secondUser = 222L;
+
+        insertUser(firstUser);
+        insertUser(secondUser);
+
+        int movieZ = insertMovie("Z Movie");
+        int movieA = insertMovie("A Movie");
+        int movieB = insertMovie("B Movie");
+
+        repository.addMovie(firstUser, movieZ);
+        repository.addMovie(firstUser, movieA);
+        repository.addMovie(secondUser, movieB);
+
+        List<Movie> movies = repository.getUserMovies(firstUser);
+
+        assertEquals(2, movies.size());
+        assertEquals("A Movie", movies.get(0).getTitle());
+        assertEquals("Z Movie", movies.get(1).getTitle());
+    }
+
+    @Test
+    void getUserMovies_shouldReturnEmptyListWhenCollectionIsEmpty() {
+
+        List<Movie> movies = repository.getUserMovies(111L);
+
+        assertNotNull(movies);
+        assertTrue(movies.isEmpty());
+    }
+
+    @Test
+    void getRandomFromUser_shouldReturnMovieFromUsersCollection()
+            throws Exception {
+
+        long firstUser = 111L;
+        long secondUser = 222L;
+
+        insertUser(firstUser);
+        insertUser(secondUser);
+
+        int firstMovie = insertMovie("First Movie");
+        int secondMovie = insertMovie("Second Movie");
+
+        repository.addMovie(firstUser, firstMovie);
+        repository.addMovie(secondUser, secondMovie);
+
+        Movie movie = repository.getRandomFromUser(firstUser);
+
+        assertNotNull(movie);
+        assertEquals(firstMovie, movie.getId());
+    }
+
+    @Test
+    void getRandomFromUser_shouldReturnNullWhenCollectionIsEmpty() {
+
+        Movie movie = repository.getRandomFromUser(111L);
+
+        assertNull(movie);
+    }
+
+    @Test
+    void deleteFromUserCollection_shouldDeleteMovieOnlyForRequestedUser()
+            throws Exception {
+
+        long firstUser = 111L;
+        long secondUser = 222L;
+
+        insertUser(firstUser);
+        insertUser(secondUser);
+
+        int movieId = insertMovie("Shared Movie");
+
+        repository.addMovie(firstUser, movieId);
+        repository.addMovie(secondUser, movieId);
+
+        boolean deleted = repository.deleteFromUserCollection(
+                firstUser,
+                movieId
+        );
+
+        assertTrue(deleted);
+        assertTrue(repository.getUserMovies(firstUser).isEmpty());
+
+        List<Movie> secondUserMovies = repository.getUserMovies(secondUser);
+
+        assertEquals(1, secondUserMovies.size());
+        assertEquals(movieId, secondUserMovies.get(0).getId());
+
+        assertFalse(repository.deleteFromUserCollection(firstUser, movieId));
+    }
+
     private int countMovieGenres(int movieId) throws Exception {
         try (Connection connection = testDb.getConnection();
              PreparedStatement statement = connection.prepareStatement(

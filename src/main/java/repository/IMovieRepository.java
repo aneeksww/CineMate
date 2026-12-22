@@ -27,4 +27,5 @@ public interface IMovieRepository {
     Movie getRandomFromUser(long userId);
 
     boolean deleteFromUserCollection(long userId, int movieId);
+
 }
