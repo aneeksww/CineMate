@@ -1,4 +1,3 @@
-
 package service;
 
 import database.DB_connection;
@@ -26,10 +25,6 @@ public class SharedCollectionService {
 
     public SharedCollectionService(DB_connection dbConnection) {
         this.dbConnection = dbConnection;
-    }
-
-    public SharedCollectionService() {
-        this(new DB_connection());
     }
 
     // Создание или обновление ссылки на коллекцию
@@ -64,6 +59,22 @@ public class SharedCollectionService {
         } catch (SQLException e) {
             logger.error("Ошибка при создании ссылки на коллекцию", e);
             return null;
+        }
+    }
+
+    // Проверка существования токена
+    public boolean tokenExists(String token) {
+        String sql = "SELECT 1 FROM shared_collections WHERE token = ?";
+
+        try (Connection connection = dbConnection.getConnection();
+             PreparedStatement stmt = connection.prepareStatement(sql)) {
+            stmt.setString(1, token);
+            try (ResultSet rs = stmt.executeQuery()) {
+                return rs.next();
+            }
+        } catch (SQLException e) {
+            logger.error("Ошибка при проверке токена", e);
+            return false;
         }
     }
 
@@ -106,7 +117,7 @@ public class SharedCollectionService {
         }
     }
 
-    // Добавление всей чужой коллекции в личную коллекцию пользователя
+    // Импорт всей чужой коллекции (число вставленных строк; -1/-2 — ошибки)
     public int importSharedCollection(String token, long recipientId) {
 
         String checkSql = """
@@ -126,30 +137,21 @@ public class SharedCollectionService {
 
         try (Connection connection = dbConnection.getConnection()) {
 
-            // Проверяем существование ссылки
-            try (PreparedStatement checkStmt =
-                         connection.prepareStatement(checkSql)) {
-
+            try (PreparedStatement checkStmt = connection.prepareStatement(checkSql)) {
                 checkStmt.setString(1, token);
-
                 try (ResultSet rs = checkStmt.executeQuery()) {
                     if (!rs.next()) {
                         return -1;
                     }
-
                     if (rs.getLong("owner_tg_id") == recipientId) {
                         return -2;
                     }
                 }
             }
 
-            // Импортируем фильмы
-            try (PreparedStatement importStmt =
-                         connection.prepareStatement(importSql)) {
-
+            try (PreparedStatement importStmt = connection.prepareStatement(importSql)) {
                 importStmt.setLong(1, recipientId);
                 importStmt.setString(2, token);
-
                 return importStmt.executeUpdate();
             }
 
@@ -157,6 +159,16 @@ public class SharedCollectionService {
             logger.error("Ошибка при импорте расшаренной коллекции", e);
             return -1;
         }
+    }
+
+    // Импорт всей чужой коллекции (enum-результат)
+    public ImportResult importSharedCollectionResult(String token, long recipientId) {
+        int result = importSharedCollection(token, recipientId);
+        return switch (result) {
+            case -2 -> ImportResult.OWN_COLLECTION;
+            case -1 -> ImportResult.TOKEN_NOT_FOUND;
+            default -> ImportResult.SUCCESS;
+        };
     }
 
     // Отзыв ссылки владельцем

@@ -34,21 +34,23 @@ public class CineMateBot implements LongPollingUpdateConsumer {
     private final TelegramClient telegramClient;
     private final BotLogic logic;
 
-
     public CineMateBot(String token,
                        MovieService movieService,
                        CollectionService collectionService,
                        ReviewService reviewService,
                        UserData userData,
-                       SharedCollectionService sharedCollectionService) {
+                       SharedCollectionService sharedCollectionService,
+                       String botUsername) {
         this.telegramClient = new OkHttpTelegramClient(token);
-        this.logic = new BotLogic(userData, movieService, collectionService, reviewService, sharedCollectionService);
+        this.logic = new BotLogic(
+                userData, movieService, collectionService,
+                reviewService, sharedCollectionService, botUsername
+        );
     }
 
     @Override
     public void consume(List<Update> updates) {
         for (Update update : updates) {
-
             try {
                 if (update.hasCallbackQuery()) {
                     String data = update.getCallbackQuery().getData();

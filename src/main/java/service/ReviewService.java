@@ -1,5 +1,6 @@
 package service;
 
+import bot.HtmlUtils;
 import database.DB_connection;
 import model.Review;
 import model.Movie;
@@ -22,10 +23,6 @@ public class ReviewService {
         this.dbConnection = dbConnection;
     }
 
-    public ReviewService() {
-        this(new DB_connection());
-    }
-
     public String getUserReviews(long userId) {
         String sql = "SELECT r.id, m.title, r.rating, r.comment, r.rate_date " +
                 "FROM reviews r " +
@@ -39,16 +36,16 @@ public class ReviewService {
              PreparedStatement stmt = connection.prepareStatement(sql)) {
 
             stmt.setLong(1, userId);
-            ResultSet rs = stmt.executeQuery();
-
-            while (rs.next()) {
-                reviews.add(new Review(
-                        rs.getInt("id"),
-                        rs.getString("title"),
-                        rs.getInt("rating"),
-                        rs.getString("comment"),
-                        rs.getString("rate_date")
-                ));
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    reviews.add(new Review(
+                            rs.getInt("id"),
+                            rs.getString("title"),
+                            rs.getInt("rating"),
+                            rs.getString("comment"),
+                            rs.getString("rate_date")
+                    ));
+                }
             }
 
         } catch (SQLException e) {
@@ -62,9 +59,9 @@ public class ReviewService {
 
         StringBuilder sb = new StringBuilder("Ваши отзывы:\n\n");
         for (Review r : reviews) {
-            sb.append("🎬 ").append(r.getMovieTitle())
+            sb.append("🎬 ").append(HtmlUtils.escape(r.getMovieTitle()))
                     .append(" — ⭐ ").append(r.getRating())
-                    .append("\n").append(r.getComment()).append("\n\n");
+                    .append("\n").append(HtmlUtils.escape(r.getComment())).append("\n\n");
         }
         return sb.toString();
     }
@@ -82,16 +79,16 @@ public class ReviewService {
              PreparedStatement stmt = connection.prepareStatement(sql)) {
 
             stmt.setLong(1, userId);
-            ResultSet rs = stmt.executeQuery();
-
-            while (rs.next()) {
-                reviews.add(new Review(
-                        rs.getInt("id"),
-                        rs.getString("title"),
-                        rs.getInt("rating"),
-                        rs.getString("comment"),
-                        rs.getString("rate_date")
-                ));
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    reviews.add(new Review(
+                            rs.getInt("id"),
+                            rs.getString("title"),
+                            rs.getInt("rating"),
+                            rs.getString("comment"),
+                            rs.getString("rate_date")
+                    ));
+                }
             }
 
         } catch (SQLException e) {
@@ -112,16 +109,16 @@ public class ReviewService {
              PreparedStatement stmt = connection.prepareStatement(sql)) {
 
             stmt.setLong(1, userId);
-            ResultSet rs = stmt.executeQuery();
-
-            while (rs.next()) {
-                movies.add(new Movie(
-                        rs.getInt("id"),
-                        rs.getString("title"),
-                        "Неизвестно",
-                        rs.getString("description"),
-                        String.valueOf(rs.getDouble("imdb_rating"))
-                ));
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    movies.add(new Movie(
+                            rs.getInt("id"),
+                            rs.getString("title"),
+                            "Неизвестно",
+                            rs.getString("description"),
+                            String.valueOf(rs.getDouble("imdb_rating"))
+                    ));
+                }
             }
         } catch (SQLException e) {
             log.error("Ошибка при получении фильмов для отзыва пользователя {}", userId, e);

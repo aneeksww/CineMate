@@ -1,0 +1,129 @@
+package bot;
+
+import model.Movie;
+import service.ImportResult;
+import model.Review;
+import org.junit.jupiter.api.Test;
+import service.CollectionService;
+import service.MovieService;
+import service.ReviewService;
+import service.SharedCollectionService;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class CallbackHandlerTest {
+
+    @Test
+    void testReviewCallbackHandlerCanHandle() {
+        ReviewCallbackHandler handler = new ReviewCallbackHandler(mock(ReviewService.class));
+
+        assertTrue(handler.canHandle("my_reviews"));
+        assertTrue(handler.canHandle("write_review"));
+        assertTrue(handler.canHandle("delete_review_menu"));
+        assertTrue(handler.canHandle("revmovie_1"));
+        assertTrue(handler.canHandle("rating_9"));
+        assertTrue(handler.canHandle("delreview_5"));
+        assertFalse(handler.canHandle("my_movies"));
+    }
+
+    @Test
+    void testReviewCallbackHandlerRatingWithoutMovie() {
+        ReviewService service = mock(ReviewService.class);
+        ReviewCallbackHandler handler = new ReviewCallbackHandler(service);
+        UserSession session = new UserSession();
+
+        BotResponse response = handler.handle(1L, "rating_9", session);
+
+        assertTrue(response.getText().contains("Сначала выбери фильм"));
+    }
+
+    @Test
+    void testReviewCallbackHandlerDeleteReview() {
+        ReviewService service = mock(ReviewService.class);
+        when(service.deleteReview(1L, 5)).thenReturn("🗑 Отзыв удалён.");
+        ReviewCallbackHandler handler = new ReviewCallbackHandler(service);
+
+        BotResponse response = handler.handle(1L, "delreview_5", new UserSession());
+
+        assertTrue(response.getText().contains("удалён"));
+        verify(service).deleteReview(1L, 5);
+    }
+
+    @Test
+    void testBaseMovieCallbackHandlerCanHandle() {
+        BaseMovieCallbackHandler handler = new BaseMovieCallbackHandler(mock(MovieService.class));
+
+        assertTrue(handler.canHandle("local_movies"));
+        assertTrue(handler.canHandle("random_local"));
+        assertTrue(handler.canHandle("genre_4"));
+        assertTrue(handler.canHandle("random_genre_4"));
+        assertTrue(handler.canHandle("add_from_base_1"));
+        assertFalse(handler.canHandle("my_reviews"));
+    }
+
+    @Test
+    void testBaseMovieCallbackHandlerAddFromBase() {
+        MovieService service = mock(MovieService.class);
+        when(service.addMovie(1L, 10)).thenReturn("✅ Фильм добавлен в твою подборку!");
+        BaseMovieCallbackHandler handler = new BaseMovieCallbackHandler(service);
+
+        BotResponse response = handler.handle(1L, "add_from_base_10", new UserSession());
+
+        assertTrue(response.getText().contains("добавлен"));
+        verify(service).addMovie(1L, 10);
+    }
+
+    @Test
+    void testCollectionCallbackHandlerCanHandle() {
+        CollectionCallbackHandler handler = new CollectionCallbackHandler(
+                "test_bot",
+                mock(CollectionService.class),
+                mock(SharedCollectionService.class));
+
+        assertTrue(handler.canHandle("my_movies"));
+        assertTrue(handler.canHandle("random_mine"));
+        assertTrue(handler.canHandle("delete_movie_menu"));
+        assertTrue(handler.canHandle("delete_5"));
+        assertTrue(handler.canHandle("share_collection"));
+        assertTrue(handler.canHandle("revoke_share"));
+        assertTrue(handler.canHandle("import_shared_abc"));
+        assertFalse(handler.canHandle("delete_review_menu"));
+    }
+
+    @Test
+    void testCollectionCallbackHandlerShareCollection() {
+        CollectionService collectionService = mock(CollectionService.class);
+        SharedCollectionService sharedService = mock(SharedCollectionService.class);
+        when(collectionService.getUserMoviesList(1L)).thenReturn(
+                List.of(new Movie(1, "Matrix", "Фантастика", "desc", "8.7")));
+        when(sharedService.createShareToken(1L)).thenReturn("abc");
+
+        CollectionCallbackHandler handler = new CollectionCallbackHandler(
+                "test_bot", collectionService, sharedService);
+
+        BotResponse response = handler.handle(1L, "share_collection", new UserSession());
+
+        assertTrue(response.getText().contains("test_bot"));
+        assertTrue(response.getText().contains("share_abc"));
+        verify(sharedService).createShareToken(1L);
+    }
+
+    @Test
+    void testCollectionCallbackHandlerImportShared() {
+        CollectionService collectionService = mock(CollectionService.class);
+        SharedCollectionService sharedService = mock(SharedCollectionService.class);
+        when(sharedService.importSharedCollectionResult("abc", 1L))
+                .thenReturn(ImportResult.SUCCESS);
+
+        CollectionCallbackHandler handler = new CollectionCallbackHandler(
+                "test_bot", collectionService, sharedService);
+
+        BotResponse response = handler.handle(1L, "import_shared_abc", new UserSession());
+
+        assertTrue(response.getText().contains("Импорт"));
+        verify(sharedService).importSharedCollectionResult("abc", 1L);
+    }
+}

@@ -27,7 +27,8 @@ public class BotLogic {
                     MovieService movieService,
                     CollectionService collectionService,
                     ReviewService reviewService,
-                    SharedCollectionService sharedCollectionService) {
+                    SharedCollectionService sharedCollectionService,
+                    String botUsername) {
         this.userData = userData;
         this.movieService = movieService;
         this.collectionService = collectionService;
@@ -37,7 +38,7 @@ public class BotLogic {
         this.handlers = List.of(
                 new ReviewCallbackHandler(reviewService),
                 new BaseMovieCallbackHandler(movieService),
-                new CollectionCallbackHandler(collectionService, sharedCollectionService)
+                new CollectionCallbackHandler(botUsername, collectionService, sharedCollectionService)
         );
     }
 
@@ -45,18 +46,11 @@ public class BotLogic {
         return sessions.computeIfAbsent(userId, id -> new UserSession());
     }
 
-    private static String escapeHtml(String s) {
-        if (s == null) return "";
-        return s.replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;");
-    }
-
     public BotResponse handleCallback(long userId, String data) {
         if ("main_menu".equals(data)) {
             session(userId).clearAll();
             return BotResponse.photo("images/welcome.jpg",
-                    "🏠 <b>Главное меню</b>\n\nКуда отправимся?", mainMenu());
+                    "🏠 <b>Главное меню</b>\n\nКуда отправимся?", BotKeyboards.mainMenu());
         }
 
         switch (data) {
@@ -64,17 +58,17 @@ public class BotLogic {
                 session(userId).setState(UserSession.State.AWAITING_TITLE);
                 return BotResponse.photo("images/add_movie.jpg",
                         "📝 <b>Введите название фильма:</b>\n<i>(или /start для отмены)</i>",
-                        backWithAddKeyboard());
+                        BotKeyboards.backWithAddKeyboard());
             }
             case "cancel_add":
             case "cancel_delete":
             case "cancel_review": {
                 session(userId).clearAll();
                 return BotResponse.photo("images/action_cancelled.jpg",
-                        "🚫 Действие отменено.", mainMenu());
+                        "🚫 Действие отменено.", BotKeyboards.mainMenu());
             }
             case "help":
-                return BotResponse.photo("images/help.jpg", getHelpText(), backKeyboard());
+                return BotResponse.photo("images/help.jpg", getHelpText(), BotKeyboards.backKeyboard());
         }
 
         if ("confirm_add_movie".equals(data)) {
@@ -88,7 +82,7 @@ public class BotLogic {
             }
             String result = movieService.addMovie(userId, movieId);
             session(userId).clearAll();
-            return BotResponse.photo("images/welcome.jpg", result, mainMenu());
+            return BotResponse.photo("images/welcome.jpg", result, BotKeyboards.mainMenu());
         }
 
         UserSession session = session(userId);
@@ -110,21 +104,27 @@ public class BotLogic {
 
             if (parts.length == 2 && parts[1].startsWith("share_")) {
                 String token = parts[1].substring("share_".length());
+
+                if (!sharedCollectionService.tokenExists(token)) {
+                    return BotResponse.photo("images/welcome.jpg",
+                            "Ссылка недействительна или была отозвана.", BotKeyboards.mainMenu());
+                }
+
                 List<Movie> movies = sharedCollectionService.getSharedMovies(token);
 
                 if (movies == null) {
                     return BotResponse.photo("images/welcome.jpg",
-                            "Не удалось загрузить подборку. Попробуй позже.", mainMenu());
+                            "Не удалось загрузить подборку. Попробуй позже.", BotKeyboards.mainMenu());
                 }
                 if (movies.isEmpty()) {
                     return BotResponse.photo("images/welcome.jpg",
-                            "Эта подборка пока пуста.", mainMenu());
+                            "Эта подборка пока пуста.", BotKeyboards.mainMenu());
                 }
 
                 StringBuilder sb = new StringBuilder();
                 sb.append("🎬 <b>Подборка пользователя CineMate</b>\n\n");
                 for (Movie movie : movies) {
-                    sb.append("• ").append(escapeHtml(movie.getTitle())).append("\n");
+                    sb.append("• ").append(HtmlUtils.escape(movie.getTitle())).append("\n");
                 }
                 sb.append("\nДобавить все эти фильмы в свою подборку?");
 
@@ -140,25 +140,25 @@ public class BotLogic {
                     "Твой личный кино-помощник. Здесь ты можешь собирать фильмы в свою подборку, " +
                     "искать случайные картины и оставлять отзывы.\n\n" +
                     "👇 <i>Выбирай действие в меню ниже:</i>";
-            return BotResponse.photo("images/welcome.jpg", helloText, mainMenu());
+            return BotResponse.photo("images/welcome.jpg", helloText, BotKeyboards.mainMenu());
         }
 
         if (text.equals("/help") || text.startsWith("/help@") || text.startsWith("/help ")) {
-            return BotResponse.photo("images/help.jpg", getHelpText(), backKeyboard());
+            return BotResponse.photo("images/help.jpg", getHelpText(), BotKeyboards.backKeyboard());
         }
 
         if (session(userId).getState() == UserSession.State.AWAITING_TITLE) {
             if (text.startsWith("/")) {
                 session(userId).clearAll();
                 return BotResponse.photo("images/action_cancelled.jpg",
-                        "🚫 Добавление отменено.", mainMenu());
+                        "🚫 Добавление отменено.", BotKeyboards.mainMenu());
             }
 
             ApiMovie apiMovie = movieService.findMovieByTitle(text);
             if (apiMovie == null) {
                 return BotResponse.photo("images/add_movie.jpg",
                         "😔 Фильм не найден или сервис временно недоступен. Попробуй другое название.",
-                        backWithAddKeyboard());
+                        BotKeyboards.backWithAddKeyboard());
             }
 
             session(userId).setTempApiMovie(apiMovie);
@@ -169,10 +169,10 @@ public class BotLogic {
                 description = "Описание отсутствует.";
             }
 
-            String result = "🎬 <b>" + escapeHtml(apiMovie.getTitle()) + "</b>\n\n"
-                    + "📅 Год: " + escapeHtml(apiMovie.getYear()) + "\n"
-                    + "⭐ IMDb: " + escapeHtml(apiMovie.getRating()) + "\n\n"
-                    + escapeHtml(description)
+            String result = "🎬 <b>" + HtmlUtils.escape(apiMovie.getTitle()) + "</b>\n\n"
+                    + "📅 Год: " + HtmlUtils.escape(apiMovie.getYear()) + "\n"
+                    + "⭐ IMDb: " + HtmlUtils.escape(apiMovie.getRating()) + "\n\n"
+                    + HtmlUtils.escape(description)
                     + "\n\nДобавить этот фильм в свою подборку?";
 
             return BotResponse.photo("images/add_movie.jpg", result, confirmMovieKeyboard());
@@ -182,7 +182,7 @@ public class BotLogic {
             if (text.startsWith("/")) {
                 session(userId).clearAll();
                 return BotResponse.photo("images/action_cancelled.jpg",
-                        "🚫 Добавление отзыва отменено.", mainMenu());
+                        "🚫 Добавление отзыва отменено.", BotKeyboards.mainMenu());
             }
 
             Integer movieId = session(userId).getTempMovieId();
@@ -190,46 +190,21 @@ public class BotLogic {
             if (movieId == null || rating == null) {
                 session(userId).clearAll();
                 return BotResponse.photo("images/action_cancelled.jpg",
-                        "Не удалось сохранить отзыв: фильм или оценка не выбраны.", mainMenu());
+                        "Не удалось сохранить отзыв: фильм или оценка не выбраны.", BotKeyboards.mainMenu());
             }
 
-            String result = reviewService.addReview(userId, movieId, rating, escapeHtml(text));
+            String result = reviewService.addReview(userId, movieId, rating, text);
             session(userId).clearAll();
-            return BotResponse.photo("images/welcome.jpg", result, mainMenu());
+            return BotResponse.photo("images/welcome.jpg", result, BotKeyboards.mainMenu());
         }
 
         return BotResponse.textOnly("Неизвестная команда.");
     }
 
-    // ---- клавиатуры для простых кейсов ----
-
     private List<List<Button>> confirmMovieKeyboard() {
         return List.of(
                 List.of(new Button("✅ Добавить", "confirm_add_movie"),
                         new Button("❌ Отмена", "cancel_add"))
-        );
-    }
-
-    private List<List<Button>> backKeyboard() {
-        return List.of(List.of(new Button("⬅ Главное меню", "main_menu")));
-    }
-
-    private List<List<Button>> backWithAddKeyboard() {
-        return List.of(
-                List.of(new Button("➕ Добавить фильм", "add_movie")),
-                List.of(new Button("⬅ Главное меню", "main_menu"))
-        );
-    }
-
-    private List<List<Button>> mainMenu() {
-        return List.of(
-                List.of(new Button("➕ Добавить фильм", "add_movie")),
-                List.of(new Button("📚 Моя подборка", "my_movies"),
-                        new Button("🎲 Случайный из подборки", "random_mine")),
-                List.of(new Button("🎬 База фильмов", "local_movies"),
-                        new Button("🎰 Случайный из базы", "random_local")),
-                List.of(new Button("✍️ Мои отзывы", "my_reviews")),
-                List.of(new Button("❔ Справка", "help"))
         );
     }
 
@@ -239,11 +214,11 @@ public class BotLogic {
 
             🎬 <b>Добавление фильма</b>
             Нажми «Добавить фильм» и введи название.
-            Бот найдёт фильм через IMDb и предложит добавить его в твою коллекцию.
+            Бот найдёт фильм через OMDb и предложит добавить его в твою коллекцию.
 
             📚 <b>Моя подборка</b>
             Здесь отображаются сохранённые тобой фильмы.
-            Ты можешь удалить фильм из коллекции или выбрать случайный фильм из неё.
+            Ты можешь удалить фильм из коллекции, выбрать случайный фильм или поделиться коллекцией.
 
             🎲 <b>Случайный из подборки</b>
             Бот случайным образом выберет один фильм из твоей личной коллекции.
@@ -255,7 +230,7 @@ public class BotLogic {
             Выбери жанр и получи случайный фильм из общей базы.
 
             ✍️ <b>Мои отзывы</b>
-            Здесь можно посмотреть свои отзывы и оценки.
+            Здесь можно посмотреть свои отзывы и оценки, удалить отзыв.
             Чтобы добавить отзыв, выбери фильм из личной коллекции,
             поставь оценку от 1 до 10 и напиши комментарий.
 

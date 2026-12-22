@@ -22,12 +22,16 @@ public class Main {
 
         String botToken = System.getenv("BOT_TOKEN");
         String omdbApiKey = System.getenv("OMDB_API_KEY");
+        String botUsername = System.getenv("BOT_USERNAME");
 
         if (botToken == null || botToken.isBlank()) {
             throw new IllegalStateException("Не задана переменная окружения BOT_TOKEN.");
         }
         if (omdbApiKey == null || omdbApiKey.isBlank()) {
             throw new IllegalStateException("Не задана переменная окружения OMDB_API_KEY.");
+        }
+        if (botUsername == null || botUsername.isBlank()) {
+            throw new IllegalStateException("Не задана переменная окружения BOT_USERNAME.");
         }
 
         DB_connection dbConnection = new DB_connection();
@@ -41,7 +45,8 @@ public class Main {
             return;
         }
 
-        MovieService movieService = new MovieService(dbConnection, new ExternalMovieApi());
+        ExternalMovieApi externalMovieApi = new ExternalMovieApi(omdbApiKey);
+        MovieService movieService = new MovieService(dbConnection, externalMovieApi);
         CollectionService collectionService = new CollectionService(dbConnection);
         ReviewService reviewService = new ReviewService(dbConnection);
         SharedCollectionService sharedCollectionService = new SharedCollectionService(dbConnection);
@@ -55,22 +60,9 @@ public class Main {
 
         CineMateBot bot = new CineMateBot(
                 botToken, movieService, collectionService,
-                reviewService, userData, sharedCollectionService
+                reviewService, userData, sharedCollectionService,
+                botUsername
         );
-
-        try {
-            java.net.URL url = new java.net.URL("https://api.telegram.org");
-            java.net.HttpURLConnection connection =
-                    (java.net.HttpURLConnection) url.openConnection();
-
-            connection.setConnectTimeout(10000);
-            connection.setReadTimeout(10000);
-
-            System.out.println("Telegram API status: " + connection.getResponseCode());
-
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
 
         botsApplication.registerBot(botToken, bot);
         log.info("bot started");

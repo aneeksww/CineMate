@@ -17,10 +17,6 @@ public class UserData {
         this.dbConnection = dbConnection;
     }
 
-    public UserData() {
-        this(new DB_connection());
-    }
-
     public void saveUser(long chatId, String username) {
         String sql = "INSERT OR IGNORE INTO users (tg_id, username) VALUES (?, ?)";
 

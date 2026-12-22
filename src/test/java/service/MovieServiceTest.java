@@ -2,7 +2,6 @@ package service;
 
 import api.ExternalMovieApi;
 import model.ApiMovie;
-import model.Movie;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -11,7 +10,6 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import repository.IMovieRepository;
 
-import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -29,17 +27,6 @@ class MovieServiceTest {
 
     private MovieService createService() {
         return new MovieService(mockRepository, mockExternalApi);
-    }
-
-    @Test
-    void testGetBaseMovies_DelegatesToRepository() {
-        when(mockRepository.getBaseMovies()).thenReturn("Культовая база:\n\n• Матрица (Фантастика)");
-        MovieService service = createService();
-
-        String result = service.getBaseMovies();
-
-        assertTrue(result.contains("Матрица"));
-        verify(mockRepository).getBaseMovies();
     }
 
     @Test
@@ -65,53 +52,6 @@ class MovieServiceTest {
     }
 
     @Test
-    void testGetTopMoviesByGenre_ReturnsNumberedList() {
-        when(mockRepository.getTopMoviesByGenreList(4)).thenReturn(List.of(
-                new Movie(1, "Матрица", "Фантастика", "", "8.7"),
-                new Movie(2, "Начало", "Фантастика", "", "8.8")
-        ));
-        MovieService service = createService();
-
-        String result = service.getTopMoviesByGenre(4);
-
-        assertTrue(result.contains("1. Матрица — ⭐ 8.7"));
-        assertTrue(result.contains("2. Начало — ⭐ 8.8"));
-    }
-
-    @Test
-    void testGetTopMoviesByGenre_WhenEmpty_ReturnsEmptyMessage() {
-        when(mockRepository.getTopMoviesByGenreList(99)).thenReturn(List.of());
-        MovieService service = createService();
-
-        String result = service.getTopMoviesByGenre(99);
-
-        assertEquals("В этом жанре пока нет фильмов.", result);
-    }
-
-    @Test
-    void testGetRandomFromBase_ReturnsMovieDescription() {
-        when(mockRepository.getRandomFromBaseMovie(4)).thenReturn(
-                new Movie(1, "Интерстеллар", "Фантастика", "Космос и любовь", "8.7"));
-        MovieService service = createService();
-
-        String result = service.getRandomFromBase(4);
-
-        assertTrue(result.contains("Интерстеллар"));
-        assertTrue(result.contains("Космос и любовь"));
-        assertTrue(result.contains("⭐ IMDb: 8.7"));
-    }
-
-    @Test
-    void testGetRandomFromBase_WhenEmpty_ReturnsEmptyMessage() {
-        when(mockRepository.getRandomFromBaseMovie(4)).thenReturn(null);
-        MovieService service = createService();
-
-        String result = service.getRandomFromBase(4);
-
-        assertEquals("В этом жанре пока нет фильмов.", result);
-    }
-
-    @Test
     void testFindMovieByTitle_DelegatesToApi() throws Exception {
         ApiMovie expected = new ApiMovie("tt0133093", "The Matrix", "1999",
                 "Action, Sci-Fi", "Neo", "8.7");
@@ -132,5 +72,64 @@ class MovieServiceTest {
         ApiMovie actual = service.findMovieByTitle("Matrix");
 
         assertNull(actual);
+    }
+
+    @Test
+    void testGetTopMoviesByGenreList_DelegatesToRepository() {
+        when(mockRepository.getTopMoviesByGenreList(4))
+                .thenReturn(java.util.List.of(
+                        new model.Movie(1, "Матрица", "Фантастика", "", "8.7"),
+                        new model.Movie(2, "Начало", "Фантастика", "", "8.8")
+                ));
+        MovieService service = createService();
+
+        var movies = service.getTopMoviesByGenreList(4);
+
+        assertEquals(2, movies.size());
+        assertEquals("Матрица", movies.get(0).getTitle());
+        verify(mockRepository).getTopMoviesByGenreList(4);
+    }
+
+    @Test
+    void testGetRandomFromBaseMovie_DelegatesToRepository() {
+        when(mockRepository.getRandomFromBaseMovie(4))
+                .thenReturn(new model.Movie(1, "Интерстеллар", "Фантастика", "Космос", "8.7"));
+        MovieService service = createService();
+
+        var movie = service.getRandomFromBaseMovie(4);
+
+        assertNotNull(movie);
+        assertEquals("Интерстеллар", movie.getTitle());
+        verify(mockRepository).getRandomFromBaseMovie(4);
+    }
+
+    @Test
+    void testSaveMovie_DelegatesToRepository() {
+        ApiMovie apiMovie = new ApiMovie("tt1", "Matrix", "1999", "Action", "Neo", "8.7");
+        when(mockRepository.saveMovie(apiMovie)).thenReturn(10);
+        MovieService service = createService();
+
+        int movieId = service.saveMovie(apiMovie);
+
+        assertEquals(10, movieId);
+        verify(mockRepository).saveMovie(apiMovie);
+    }
+
+    @Test
+    void testIsPopularMoviesImportCompleted_DelegatesToRepository() {
+        when(mockRepository.isPopularMoviesImportCompleted()).thenReturn(true);
+        MovieService service = createService();
+
+        assertTrue(service.isPopularMoviesImportCompleted());
+        verify(mockRepository).isPopularMoviesImportCompleted();
+    }
+
+    @Test
+    void testMarkPopularMoviesImportCompleted_DelegatesToRepository() {
+        MovieService service = createService();
+
+        service.markPopularMoviesImportCompleted();
+
+        verify(mockRepository).markPopularMoviesImportCompleted();
     }
 }

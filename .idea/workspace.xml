@@ -5,10 +5,26 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="4f0a90f5-5c36-4091-aaf6-ad106db31054" name="Changes" comment="farm aura">
-      <change afterPath="$PROJECT_DIR$/src/main/java/repository/IMovieRepository.java" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/main/java/repository/SqliteMovieRepository.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/java/bot/BotKeyboards.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/java/bot/HtmlUtils.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/java/service/ImportResult.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/java/bot/CallbackHandlerTest.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/java/service/SharedCollectionServiceTest.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/api/ExternalMovieApi.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/api/ExternalMovieApi.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bot/BaseMovieCallbackHandler.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bot/BaseMovieCallbackHandler.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bot/BotLogic.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bot/BotLogic.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bot/CineMateBot.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bot/CineMateBot.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bot/CollectionCallbackHandler.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bot/CollectionCallbackHandler.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bot/Main.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bot/Main.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/bot/ReviewCallbackHandler.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/bot/ReviewCallbackHandler.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/data/UserData.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/data/UserData.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/service/CollectionService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/service/CollectionService.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/java/service/MovieService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/service/MovieService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/service/ReviewService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/service/ReviewService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/service/SharedCollectionService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/service/SharedCollectionService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/test/java/bot/BotLogicTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/java/bot/BotLogicTest.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/test/java/service/MovieServiceTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/java/service/MovieServiceTest.java" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
@@ -61,10 +77,12 @@
   "keyToString": {
     "Application.Main.executor": "Run",
     "JUnit.BotLogicTest.executor": "Run",
+    "JUnit.CallbackHandlerTest.executor": "Run",
     "JUnit.MovieServiceTest.executor": "Run",
     "JUnit.MovieServiceTest.testGetBaseMoviesReturnsFormattedList.executor": "Run",
     "JUnit.MovieServiceTest.testGetBaseMoviesReturnsString.executor": "Run",
     "JUnit.MovieServiceTest.testGetBaseMovies_WhenDbIsEmpty_ReturnsEmptyMessage.executor": "Run",
+    "JUnit.SharedCollectionServiceTest.executor": "Run",
     "Maven.CineMate [test].executor": "Run",
     "ModuleVcsDetector.initialDetectionPerformed": "true",
     "RunOnceActivity.ShowReadmeOnStart": "true",
@@ -83,8 +101,11 @@
     <key name="MoveFile.RECENT_KEYS">
       <recent name="C:\Users\Ирина\IdeaProjects\CineMate\src\main\resources\images" />
     </key>
+    <key name="MoveClassesOrPackagesDialog.RECENTS_KEY">
+      <recent name="service" />
+    </key>
   </component>
-  <component name="RunManager" selected="Application.Main">
+  <component name="RunManager" selected="JUnit.BotLogicTest">
     <configuration name="Main" type="Application" factoryName="Application">
       <envs>
         <env name="BOT_TOKEN" value="8702548117:AAH0dkMn0T8kiir5DP-C1FJ6fyq7jylR2sA" />
@@ -106,6 +127,21 @@
       </extension>
       <option name="PACKAGE_NAME" value="bot" />
       <option name="MAIN_CLASS_NAME" value="bot.BotLogicTest" />
+      <option name="TEST_OBJECT" value="class" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="CallbackHandlerTest" type="JUnit" factoryName="JUnit" temporary="true" nameIsGenerated="true">
+      <module name="CineMate" />
+      <extension name="coverage">
+        <pattern>
+          <option name="PATTERN" value="bot.*" />
+          <option name="ENABLED" value="true" />
+        </pattern>
+      </extension>
+      <option name="PACKAGE_NAME" value="bot" />
+      <option name="MAIN_CLASS_NAME" value="bot.CallbackHandlerTest" />
       <option name="TEST_OBJECT" value="class" />
       <method v="2">
         <option name="Make" enabled="true" />
@@ -142,7 +178,7 @@
         <option name="Make" enabled="true" />
       </method>
     </configuration>
-    <configuration name="MovieServiceTest.testGetBaseMoviesReturnsString" type="JUnit" factoryName="JUnit" temporary="true" nameIsGenerated="true">
+    <configuration name="SharedCollectionServiceTest" type="JUnit" factoryName="JUnit" temporary="true" nameIsGenerated="true">
       <module name="CineMate" />
       <extension name="coverage">
         <pattern>
@@ -151,25 +187,8 @@
         </pattern>
       </extension>
       <option name="PACKAGE_NAME" value="service" />
-      <option name="MAIN_CLASS_NAME" value="service.MovieServiceTest" />
-      <option name="METHOD_NAME" value="testGetBaseMoviesReturnsString" />
-      <option name="TEST_OBJECT" value="method" />
-      <method v="2">
-        <option name="Make" enabled="true" />
-      </method>
-    </configuration>
-    <configuration name="MovieServiceTest.testGetBaseMovies_WhenDbIsEmpty_ReturnsEmptyMessage" type="JUnit" factoryName="JUnit" temporary="true" nameIsGenerated="true">
-      <module name="CineMate" />
-      <extension name="coverage">
-        <pattern>
-          <option name="PATTERN" value="service.*" />
-          <option name="ENABLED" value="true" />
-        </pattern>
-      </extension>
-      <option name="PACKAGE_NAME" value="service" />
-      <option name="MAIN_CLASS_NAME" value="service.MovieServiceTest" />
-      <option name="METHOD_NAME" value="testGetBaseMovies_WhenDbIsEmpty_ReturnsEmptyMessage" />
-      <option name="TEST_OBJECT" value="method" />
+      <option name="MAIN_CLASS_NAME" value="service.SharedCollectionServiceTest" />
+      <option name="TEST_OBJECT" value="class" />
       <method v="2">
         <option name="Make" enabled="true" />
       </method>
@@ -177,18 +196,18 @@
     <list>
       <item itemvalue="Application.Main" />
       <item itemvalue="JUnit.BotLogicTest" />
+      <item itemvalue="JUnit.CallbackHandlerTest" />
       <item itemvalue="JUnit.MovieServiceTest.testGetBaseMoviesReturnsFormattedList" />
-      <item itemvalue="JUnit.MovieServiceTest.testGetBaseMovies_WhenDbIsEmpty_ReturnsEmptyMessage" />
+      <item itemvalue="JUnit.SharedCollectionServiceTest" />
       <item itemvalue="JUnit.MovieServiceTest" />
-      <item itemvalue="JUnit.MovieServiceTest.testGetBaseMoviesReturnsString" />
     </list>
     <recent_temporary>
       <list>
         <item itemvalue="JUnit.BotLogicTest" />
-        <item itemvalue="JUnit.MovieServiceTest.testGetBaseMoviesReturnsFormattedList" />
-        <item itemvalue="JUnit.MovieServiceTest.testGetBaseMoviesReturnsString" />
-        <item itemvalue="JUnit.MovieServiceTest.testGetBaseMovies_WhenDbIsEmpty_ReturnsEmptyMessage" />
+        <item itemvalue="JUnit.CallbackHandlerTest" />
         <item itemvalue="JUnit.MovieServiceTest" />
+        <item itemvalue="JUnit.SharedCollectionServiceTest" />
+        <item itemvalue="JUnit.MovieServiceTest.testGetBaseMoviesReturnsFormattedList" />
       </list>
     </recent_temporary>
   </component>
@@ -210,6 +229,17 @@
     </task>
     <option name="localTasksCounter" value="2" />
     <servers />
+  </component>
+  <component name="Vcs.Log.Tabs.Properties">
+    <option name="TAB_STATES">
+      <map>
+        <entry key="MAIN">
+          <value>
+            <State />
+          </value>
+        </entry>
+      </map>
+    </option>
   </component>
   <component name="VcsManagerConfiguration">
     <MESSAGE value="farm aura" />

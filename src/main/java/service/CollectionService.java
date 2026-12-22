@@ -1,5 +1,6 @@
 package service;
 
+import bot.HtmlUtils;
 import database.DB_connection;
 import model.Movie;
 
@@ -22,10 +23,6 @@ public class CollectionService {
         this.dbConnection = dbConnection;
     }
 
-    public CollectionService() {
-        this(new DB_connection());
-    }
-
     public String getUserMovies(long userId) {
         String sql = "SELECT m.id, m.title, m.description, m.imdb_rating " +
                 "FROM movies m " +
@@ -38,16 +35,16 @@ public class CollectionService {
              PreparedStatement stmt = connection.prepareStatement(sql)) {
 
             stmt.setLong(1, userId);
-            ResultSet rs = stmt.executeQuery();
-
-            while (rs.next()) {
-                movies.add(new Movie(
-                        rs.getInt("id"),
-                        rs.getString("title"),
-                        "Неизвестно",
-                        rs.getString("description"),
-                        String.valueOf(rs.getDouble("imdb_rating"))
-                ));
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    movies.add(new Movie(
+                            rs.getInt("id"),
+                            rs.getString("title"),
+                            "Неизвестно",
+                            rs.getString("description"),
+                            String.valueOf(rs.getDouble("imdb_rating"))
+                    ));
+                }
             }
 
         } catch (SQLException e) {
@@ -61,7 +58,7 @@ public class CollectionService {
 
         StringBuilder sb = new StringBuilder("Ваша подборка:\n\n");
         for (Movie m : movies) {
-            sb.append("🎬 ").append(m.getTitle())
+            sb.append("🎬 ").append(HtmlUtils.escape(m.getTitle()))
                     .append(" — ⭐ ").append(m.getRating()).append("\n");
         }
         return sb.toString();
@@ -78,12 +75,12 @@ public class CollectionService {
              PreparedStatement stmt = connection.prepareStatement(sql)) {
 
             stmt.setLong(1, userId);
-            ResultSet rs = stmt.executeQuery();
-
-            if (rs.next()) {
-                return "🎬 " + rs.getString("title") + "\n\n" +
-                        rs.getString("description") + "\n\n" +
-                        "⭐ IMDb: " + rs.getDouble("imdb_rating");
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (rs.next()) {
+                    return "🎬 " + HtmlUtils.escape(rs.getString("title")) + "\n\n" +
+                            HtmlUtils.escape(rs.getString("description")) + "\n\n" +
+                            "⭐ IMDb: " + rs.getDouble("imdb_rating");
+                }
             }
 
         } catch (SQLException e) {
@@ -127,16 +124,16 @@ public class CollectionService {
              PreparedStatement stmt = connection.prepareStatement(sql)) {
 
             stmt.setLong(1, userId);
-            ResultSet rs = stmt.executeQuery();
-
-            while (rs.next()) {
-                movies.add(new Movie(
-                        rs.getInt("id"),
-                        rs.getString("title"),
-                        "Неизвестно",
-                        rs.getString("description"),
-                        String.valueOf(rs.getDouble("imdb_rating"))
-                ));
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    movies.add(new Movie(
+                            rs.getInt("id"),
+                            rs.getString("title"),
+                            "Неизвестно",
+                            rs.getString("description"),
+                            String.valueOf(rs.getDouble("imdb_rating"))
+                    ));
+                }
             }
         } catch (SQLException e) {
             logger.error("Ошибка при получении списка фильмов", e);

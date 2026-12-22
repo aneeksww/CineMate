@@ -17,13 +17,14 @@ public class ExternalMovieApi {
     private final HttpClient client = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
-    private final String apiKey = System.getenv("OMDB_API_KEY");
+    private final String apiKey;
     private final ObjectMapper mapper = new ObjectMapper();
 
-    public ExternalMovieApi() {
+    public ExternalMovieApi(String apiKey) {
         if (apiKey == null || apiKey.trim().isEmpty()) {
             throw new IllegalStateException("OMDb API key not found!");
         }
+        this.apiKey = apiKey;
     }
 
     public ApiMovie searchMovie(String title)
@@ -88,6 +89,7 @@ public class ExternalMovieApi {
                 rating
         );
     }
+
     private String getField(JsonNode json, String field) {
         JsonNode value = json.get(field);
 

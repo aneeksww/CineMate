@@ -2,6 +2,7 @@ package bot;
 
 import model.Movie;
 import service.CollectionService;
+import service.ImportResult;
 import service.SharedCollectionService;
 
 import java.util.ArrayList;
@@ -9,13 +10,14 @@ import java.util.List;
 
 public class CollectionCallbackHandler implements ICallbackHandler {
 
-    private static final String BOT_USERNAME = "cinemate_moviebot";
-
+    private final String botUsername;
     private final CollectionService collectionService;
     private final SharedCollectionService sharedCollectionService;
 
-    public CollectionCallbackHandler(CollectionService collectionService,
+    public CollectionCallbackHandler(String botUsername,
+                                     CollectionService collectionService,
                                      SharedCollectionService sharedCollectionService) {
+        this.botUsername = botUsername;
         this.collectionService = collectionService;
         this.sharedCollectionService = sharedCollectionService;
     }
@@ -25,7 +27,7 @@ public class CollectionCallbackHandler implements ICallbackHandler {
         return "my_movies".equals(data)
                 || "random_mine".equals(data)
                 || "delete_movie_menu".equals(data)
-                || data.startsWith("delete_")
+                || (data.startsWith("delete_") && !"delete_review_menu".equals(data))
                 || "share_collection".equals(data)
                 || "revoke_share".equals(data)
                 || data.startsWith("import_shared_");
@@ -45,24 +47,24 @@ public class CollectionCallbackHandler implements ICallbackHandler {
 
         if ("random_mine".equals(data)) {
             return BotResponse.photo("images/random_mine.jpg",
-                    collectionService.getRandomFromUser(userId), backWithAddKeyboard());
+                    collectionService.getRandomFromUser(userId), BotKeyboards.backWithAddKeyboard());
         }
 
         if ("delete_movie_menu".equals(data)) {
             List<Movie> userMovies = collectionService.getUserMoviesList(userId);
             if (userMovies.isEmpty()) {
                 return BotResponse.photo("images/delete_movie.jpg",
-                        "Твоя подборка пуста, нечего удалять.", backKeyboard());
+                        "Твоя подборка пуста, нечего удалять.", BotKeyboards.backKeyboard());
             }
             session.setState(UserSession.State.AWAITING_DELETE);
             return BotResponse.photo("images/delete_movie.jpg",
                     "🗑 <b>Выберите фильм, который хотите удалить:</b>", deleteMovieKeyboard(userId));
         }
 
-        if (data.startsWith("delete_")) {
+        if (data.startsWith("delete_") && !"delete_review_menu".equals(data)) {
             int movieId = Integer.parseInt(data.substring("delete_".length()));
             return BotResponse.photo("images/my_movies.jpg",
-                    collectionService.deleteFromUserCollection(userId, movieId), backKeyboard());
+                    collectionService.deleteFromUserCollection(userId, movieId), BotKeyboards.backKeyboard());
         }
 
         if ("share_collection".equals(data)) {
@@ -71,7 +73,7 @@ public class CollectionCallbackHandler implements ICallbackHandler {
             if (movies.isEmpty()) {
                 return BotResponse.photo("images/my_movies.jpg",
                         "Твоя подборка пуста. Добавь фильмы, чтобы поделиться ею.",
-                        backKeyboard());
+                        BotKeyboards.backKeyboard());
             }
 
             String token = sharedCollectionService.createShareToken(userId);
@@ -80,7 +82,7 @@ public class CollectionCallbackHandler implements ICallbackHandler {
                 return BotResponse.textOnly("Не удалось создать ссылку. Попробуй ещё раз.");
             }
 
-            String link = "https://t.me/" + BOT_USERNAME + "?start=share_" + token;
+            String link = "https://t.me/" + botUsername + "?start=share_" + token;
 
             return BotResponse.photo("images/my_movies.jpg",
                     "🔗 <b>Ссылка на твою подборку готова!</b>\n\n" +
@@ -98,24 +100,28 @@ public class CollectionCallbackHandler implements ICallbackHandler {
             String message = revoked
                     ? "Ссылка на твою подборку отозвана. Теперь она недействительна."
                     : "У тебя нет активной ссылки на подборку.";
-            return BotResponse.photo("images/my_movies.jpg", message, backKeyboard());
+            return BotResponse.photo("images/my_movies.jpg", message, BotKeyboards.backKeyboard());
         }
 
         if (data.startsWith("import_shared_")) {
             String token = data.substring("import_shared_".length());
-            int imported = sharedCollectionService.importSharedCollection(token, userId);
+            ImportResult result = sharedCollectionService.importSharedCollectionResult(token, userId);
 
-            if (imported == -1) {
-                return BotResponse.photo("images/welcome.jpg",
-                        "Не удалось импортировать подборку. Возможно, ссылка больше не действует.",
-                        mainMenu());
+            switch (result) {
+                case TOKEN_NOT_FOUND:
+                    return BotResponse.photo("images/welcome.jpg",
+                            "Ссылка недействительна или была отозвана.", BotKeyboards.mainMenu());
+                case OWN_COLLECTION:
+                    return BotResponse.photo("images/welcome.jpg",
+                            "Это твоя собственная подборка. Импортировать её нельзя.", BotKeyboards.mainMenu());
+                case ERROR:
+                    return BotResponse.photo("images/welcome.jpg",
+                            "Не удалось импортировать подборку. Попробуй позже.", BotKeyboards.mainMenu());
+                case SUCCESS:
+                default:
+                    return BotResponse.photo("images/welcome.jpg",
+                            "✅ Импорт завершён!", BotKeyboards.mainMenu());
             }
-            if (imported == -2) {
-                return BotResponse.photo("images/welcome.jpg",
-                        "Это твоя собственная подборка. Импортировать её нельзя.", mainMenu());
-            }
-            return BotResponse.photo("images/welcome.jpg",
-                    "✅ Импорт завершён!\n\n" + "Добавлено новых фильмов: " + imported, mainMenu());
         }
 
         return BotResponse.textOnly("Неизвестная команда.");
@@ -125,39 +131,9 @@ public class CollectionCallbackHandler implements ICallbackHandler {
         List<Movie> movies = collectionService.getUserMoviesList(userId);
         List<List<Button>> rows = new ArrayList<>();
         for (Movie m : movies) {
-            rows.add(List.of(new Button("❌ " + escapeHtml(m.getTitle()), "delete_" + m.getId())));
+            rows.add(List.of(new Button("❌ " + HtmlUtils.escape(m.getTitle()), "delete_" + m.getId())));
         }
         rows.add(List.of(new Button("⬅ Назад", "cancel_delete")));
         return rows;
-    }
-
-    private List<List<Button>> backKeyboard() {
-        return List.of(List.of(new Button("⬅ Главное меню", "main_menu")));
-    }
-
-    private List<List<Button>> backWithAddKeyboard() {
-        return List.of(
-                List.of(new Button("➕ Добавить фильм", "add_movie")),
-                List.of(new Button("⬅ Главное меню", "main_menu"))
-        );
-    }
-
-    private List<List<Button>> mainMenu() {
-        return List.of(
-                List.of(new Button("➕ Добавить фильм", "add_movie")),
-                List.of(new Button("📚 Моя подборка", "my_movies"),
-                        new Button("🎲 Случайный из подборки", "random_mine")),
-                List.of(new Button("🎬 База фильмов", "local_movies"),
-                        new Button("🎰 Случайный из базы", "random_local")),
-                List.of(new Button("✍️ Мои отзывы", "my_reviews")),
-                List.of(new Button("❔ Справка", "help"))
-        );
-    }
-
-    private static String escapeHtml(String s) {
-        if (s == null) return "";
-        return s.replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;");
     }
 }

@@ -30,7 +30,7 @@ public class BaseMovieCallbackHandler implements ICallbackHandler {
             Map<Integer, String> genres = movieService.getGenres();
             if (genres.isEmpty()) {
                 return BotResponse.photo("images/base_movies.jpg",
-                        "В базе пока нет жанров.", backKeyboard());
+                        "В базе пока нет жанров.", BotKeyboards.backKeyboard());
             }
             return BotResponse.photo("images/base_movies.jpg",
                     "🎬 <b>Выбери жанр:</b>", genreKeyboard(genres));
@@ -40,7 +40,7 @@ public class BaseMovieCallbackHandler implements ICallbackHandler {
             Map<Integer, String> genres = movieService.getGenres();
             if (genres.isEmpty()) {
                 return BotResponse.photo("images/random_base.jpg",
-                        "В базе пока нет фильмов.", backKeyboard());
+                        "В базе пока нет фильмов.", BotKeyboards.backKeyboard());
             }
             return BotResponse.photo("images/random_base.jpg",
                     "🎲 <b>Выбери жанр для случайного фильма:</b>",
@@ -52,13 +52,13 @@ public class BaseMovieCallbackHandler implements ICallbackHandler {
             List<Movie> movies = movieService.getTopMoviesByGenreList(genreId);
             if (movies.isEmpty()) {
                 return BotResponse.photo("images/base_movies.jpg",
-                        "В этом жанре пока нет фильмов.", backWithAddKeyboard());
+                        "В этом жанре пока нет фильмов.", BotKeyboards.backWithAddKeyboard());
             }
             StringBuilder sb = new StringBuilder("🏆 ТОП-10 ФИЛЬМОВ\n\n");
             int position = 1;
             for (Movie m : movies) {
                 sb.append(position++).append(". ")
-                        .append(escapeHtml(m.getTitle())).append(" — ⭐ ")
+                        .append(HtmlUtils.escape(m.getTitle())).append(" — ⭐ ")
                         .append(m.getRating()).append("\n");
             }
             return BotResponse.photo("images/base_movies.jpg", sb.toString(), baseMoviesKeyboard(movies));
@@ -69,10 +69,10 @@ public class BaseMovieCallbackHandler implements ICallbackHandler {
             Movie movie = movieService.getRandomFromBaseMovie(genreId);
             if (movie == null) {
                 return BotResponse.photo("images/random_base.jpg",
-                        "В этом жанре пока нет фильмов.", backWithAddKeyboard());
+                        "В этом жанре пока нет фильмов.", BotKeyboards.backWithAddKeyboard());
             }
-            String text = "🎬 <b>" + escapeHtml(movie.getTitle()) + "</b>\n\n"
-                    + escapeHtml(movie.getDesc()) + "\n\n"
+            String text = "🎬 <b>" + HtmlUtils.escape(movie.getTitle()) + "</b>\n\n"
+                    + HtmlUtils.escape(movie.getDesc()) + "\n\n"
                     + "⭐ IMDb: " + movie.getRating();
             return BotResponse.photo("images/random_base.jpg", text, movieFromBaseKeyboard(movie));
         }
@@ -80,7 +80,7 @@ public class BaseMovieCallbackHandler implements ICallbackHandler {
         if (data.startsWith("add_from_base_")) {
             int movieId = Integer.parseInt(data.substring("add_from_base_".length()));
             String result = movieService.addMovie(userId, movieId);
-            return BotResponse.photo("images/welcome.jpg", result, mainMenu());
+            return BotResponse.photo("images/welcome.jpg", result, BotKeyboards.mainMenu());
         }
 
         return BotResponse.textOnly("Неизвестная команда.");
@@ -119,7 +119,7 @@ public class BaseMovieCallbackHandler implements ICallbackHandler {
     private List<List<Button>> baseMoviesKeyboard(List<Movie> movies) {
         List<List<Button>> rows = new ArrayList<>();
         for (Movie m : movies) {
-            rows.add(List.of(new Button("➕ " + escapeHtml(m.getTitle()) + " — ⭐ " + m.getRating(),
+            rows.add(List.of(new Button("➕ " + m.getTitle() + " — ⭐ " + m.getRating(),
                     "add_from_base_" + m.getId())));
         }
         rows.add(List.of(new Button("⬅ Назад", "local_movies")));
@@ -133,33 +133,5 @@ public class BaseMovieCallbackHandler implements ICallbackHandler {
                 List.of(new Button("🎲 Ещё случайный", "random_local")),
                 List.of(new Button("⬅ Главное меню", "main_menu"))
         );
-    }
-
-    private List<List<Button>> backKeyboard() {
-        return List.of(List.of(new Button("⬅ Главное меню", "main_menu")));
-    }
-
-    private List<List<Button>> backWithAddKeyboard() {
-        return List.of(
-                List.of(new Button("➕ Добавить фильм", "add_movie")),
-                List.of(new Button("⬅ Главное меню", "main_menu"))
-        );
-    }
-
-    private List<List<Button>> mainMenu() {
-        return List.of(
-                List.of(new Button("➕ Добавить фильм", "add_movie")),
-                List.of(new Button("📚 Моя подборка", "my_movies"), new Button("🎲 Случайный из подборки", "random_mine")),
-                List.of(new Button("🎬 База фильмов", "local_movies"), new Button("🎰 Случайный из базы", "random_local")),
-                List.of(new Button("✍️ Мои отзывы", "my_reviews")),
-                List.of(new Button("❔ Справка", "help"))
-        );
-    }
-
-    private static String escapeHtml(String s) {
-        if (s == null) return "";
-        return s.replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;");
     }
 }

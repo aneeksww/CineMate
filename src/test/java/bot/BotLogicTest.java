@@ -22,7 +22,8 @@ class BotLogicTest {
                 mock(MovieService.class),
                 mock(CollectionService.class),
                 mock(ReviewService.class),
-                mock(SharedCollectionService.class)
+                mock(SharedCollectionService.class),
+                "test_bot"
         );
     }
 
@@ -30,7 +31,8 @@ class BotLogicTest {
                                  CollectionService collectionService,
                                  ReviewService reviewService,
                                  SharedCollectionService sharedCollectionService) {
-        return new BotLogic(userData, movieService, collectionService, reviewService, sharedCollectionService);
+        return new BotLogic(userData, movieService, collectionService,
+                reviewService, sharedCollectionService, "test_bot");
     }
 
     @Test

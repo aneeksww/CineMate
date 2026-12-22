@@ -41,7 +41,7 @@ public class ReviewCallbackHandler implements ICallbackHandler {
             List<Movie> movies = reviewService.getUserMoviesForReview(userId);
             if (movies.isEmpty()) {
                 return BotResponse.photo("images/choose_review_movie.jpg",
-                        "У тебя нет фильмов в подборке, нечего оценивать.", backKeyboard());
+                        "У тебя нет фильмов в подборке, нечего оценивать.", BotKeyboards.backKeyboard());
             }
             session.setState(UserSession.State.AWAITING_REVIEW_MOVIE);
             return BotResponse.photo("images/choose_review_movie.jpg",
@@ -52,7 +52,7 @@ public class ReviewCallbackHandler implements ICallbackHandler {
             List<Review> reviews = reviewService.getUserReviewsList(userId);
             if (reviews.isEmpty()) {
                 return BotResponse.photo("images/my_reviews.jpg",
-                        "У тебя нет отзывов, нечего удалять.", backKeyboard());
+                        "У тебя нет отзывов, нечего удалять.", BotKeyboards.backKeyboard());
             }
             return BotResponse.photo("images/my_reviews.jpg",
                     "🗑 <b>Выберите отзыв для удаления:</b>", deleteReviewKeyboard(reviews));
@@ -70,19 +70,19 @@ public class ReviewCallbackHandler implements ICallbackHandler {
             if (session.getTempMovieId() == null) {
                 session.clearAll();
                 return BotResponse.photo("images/action_cancelled.jpg",
-                        "Сначала выбери фильм для отзыва.", backKeyboard());
+                        "Сначала выбери фильм для отзыва.", BotKeyboards.backKeyboard());
             }
             int rating = Integer.parseInt(data.substring("rating_".length()));
             session.setTempRating(rating);
             session.setState(UserSession.State.AWAITING_REVIEW_COMMENT);
             return BotResponse.photo("images/write_review.jpg",
-                    "✍️ Напишите ваш комментарий к фильму:", backKeyboard());
+                    "✍️ Напишите ваш комментарий к фильму:", BotKeyboards.backKeyboard());
         }
 
         if (data.startsWith("delreview_")) {
             int reviewId = Integer.parseInt(data.substring("delreview_".length()));
             String result = reviewService.deleteReview(userId, reviewId);
-            return BotResponse.photo("images/reviews_list.jpg", result, backKeyboard());
+            return BotResponse.photo("images/reviews_list.jpg", result, BotKeyboards.backKeyboard());
         }
 
         return BotResponse.textOnly("Неизвестная команда.");
@@ -91,7 +91,7 @@ public class ReviewCallbackHandler implements ICallbackHandler {
     private List<List<Button>> reviewMovieKeyboard(List<Movie> movies) {
         List<List<Button>> rows = new ArrayList<>();
         for (Movie m : movies) {
-            rows.add(List.of(new Button("🎬 " + escapeHtml(m.getTitle()), "revmovie_" + m.getId())));
+            rows.add(List.of(new Button("🎬 " + m.getTitle(), "revmovie_" + m.getId())));
         }
         rows.add(List.of(new Button("⬅ Назад", "cancel_review")));
         return rows;
@@ -100,7 +100,7 @@ public class ReviewCallbackHandler implements ICallbackHandler {
     private List<List<Button>> deleteReviewKeyboard(List<Review> reviews) {
         List<List<Button>> rows = new ArrayList<>();
         for (Review r : reviews) {
-            rows.add(List.of(new Button("❌ " + escapeHtml(r.getMovieTitle()) + " — ⭐ " + r.getRating(),
+            rows.add(List.of(new Button("❌ " + r.getMovieTitle() + " — ⭐ " + r.getRating(),
                     "delreview_" + r.getId())));
         }
         rows.add(List.of(new Button("⬅ Назад", "my_reviews")));
@@ -119,16 +119,5 @@ public class ReviewCallbackHandler implements ICallbackHandler {
                 ),
                 List.of(new Button("❌ Отмена", "cancel_review"))
         );
-    }
-
-    private List<List<Button>> backKeyboard() {
-        return List.of(List.of(new Button("⬅ Главное меню", "main_menu")));
-    }
-
-    private static String escapeHtml(String s) {
-        if (s == null) return "";
-        return s.replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;");
     }
 }
