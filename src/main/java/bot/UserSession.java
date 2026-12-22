@@ -11,7 +11,9 @@ public class UserSession {
         AWAITING_REVIEW_MOVIE,
         AWAITING_REVIEW_RATING,
         AWAITING_REVIEW_COMMENT,
-        AWAITING_DELETE
+        AWAITING_DELETE,
+        AWAITING_REVIEW_DELETE
+
     }
 
     private State state = State.NONE;
