@@ -150,11 +150,7 @@ class CallbackHandlerTest {
     void testReviewCallbackHandlerDeleteReview() {
         ReviewService service = mock(ReviewService.class);
 
-        Review review = mock(Review.class);
-        when(review.getId()).thenReturn(5);
-
-        when(service.getUserReviewsList(1L))
-                .thenReturn(List.of(review));
+        when(service.userOwnsReview(1L, 5)).thenReturn(true);
 
         when(service.deleteReview(1L, 5))
                 .thenReturn("🗑 Отзыв удалён.");
@@ -169,7 +165,10 @@ class CallbackHandlerTest {
         assertTrue(response.getText().contains("удалён"));
         assertEquals(UserSession.State.NONE, session.getState());
 
+        verify(service).userOwnsReview(1L, 5);
         verify(service).deleteReview(1L, 5);
+
+        verify(service, never()).getUserReviewsList(1L);
     }
 
 
@@ -221,13 +220,12 @@ class CallbackHandlerTest {
         assertFalse(handler.canHandle("delete_"));
     }
 
+
     @Test
     void testCollectionCallbackHandlerDeleteMovieClearsState() {
         CollectionService service = mock(CollectionService.class);
 
-        when(service.getUserMoviesList(1L)).thenReturn(
-                List.of(new Movie(5, "Matrix", "Фантастика", "desc", "8.7"))
-        );
+        when(service.userHasMovie(1L, 5)).thenReturn(true);
 
         when(service.deleteFromUserCollection(1L, 5))
                 .thenReturn("Фильм удалён.");
@@ -245,6 +243,8 @@ class CallbackHandlerTest {
 
         assertTrue(response.getText().contains("удалён"));
         assertEquals(UserSession.State.NONE, session.getState());
+
+        verify(service).userHasMovie(1L, 5);
         verify(service).deleteFromUserCollection(1L, 5);
     }
 
@@ -284,6 +284,8 @@ class CallbackHandlerTest {
     @Test
     void testCollectionCallbackHandlerCannotDeleteMovieNotInUserCollection() {
         CollectionService service = mock(CollectionService.class);
+
+        when(service.userHasMovie(1L, 5)).thenReturn(false);
 
         when(service.getUserMoviesList(1L)).thenReturn(
                 List.of(new Movie(10, "Inception", "Фантастика", "desc", "8.8"))

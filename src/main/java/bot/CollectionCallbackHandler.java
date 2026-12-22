@@ -1,3 +1,4 @@
+
 package bot;
 
 import model.Movie;
@@ -47,19 +48,17 @@ public class CollectionCallbackHandler implements ICallbackHandler {
         if ("my_movies".equals(data)) {
             String text = collectionService.getUserMovies(userId);
 
-            List<List<Button>> kb = List.of(
-                    List.of(new Button(
-                            "🗑 Удалить фильм",
-                            "delete_movie_menu"
-                    )),
-                    List.of(new Button(
-                            "🔗 Поделиться коллекцией",
-                            "share_collection"
-                    )),
-                    List.of(new Button(
-                            "⬅ Главное меню",
-                            "main_menu"
-                    ))
+            List<List<Button>> kb = BotKeyboards.withMainMenu(
+                    List.of(
+                            List.of(new Button(
+                                    "🗑 Удалить фильм",
+                                    "delete_movie_menu"
+                            )),
+                            List.of(new Button(
+                                    "🔗 Поделиться коллекцией",
+                                    "share_collection"
+                            ))
+                    )
             );
 
             return BotResponse.photo(
@@ -119,9 +118,7 @@ public class CollectionCallbackHandler implements ICallbackHandler {
             );
 
             boolean movieBelongsToUser =
-                    collectionService.getUserMoviesList(userId)
-                            .stream()
-                            .anyMatch(movie -> movie.getId() == movieId);
+                    collectionService.userHasMovie(userId, movieId);
 
             if (!movieBelongsToUser) {
                 session.clearAll();
@@ -180,15 +177,13 @@ public class CollectionCallbackHandler implements ICallbackHandler {
                             + "Отправь её другу, чтобы он мог посмотреть твою коллекцию "
                             + "и добавить все фильмы к себе.\n\n"
                             + link,
-                    List.of(
-                            List.of(new Button(
-                                    "❌ Отозвать ссылку",
-                                    "revoke_share"
-                            )),
-                            List.of(new Button(
-                                    "⬅ Главное меню",
-                                    "main_menu"
-                            ))
+                    BotKeyboards.withMainMenu(
+                            List.of(
+                                    List.of(new Button(
+                                            "❌ Отозвать ссылку",
+                                            "revoke_share"
+                                    ))
+                            )
                     )
             );
         }

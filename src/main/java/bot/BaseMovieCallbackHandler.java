@@ -1,3 +1,4 @@
+
 package bot;
 
 import model.Movie;
@@ -29,117 +30,176 @@ public class BaseMovieCallbackHandler implements ICallbackHandler {
     public BotResponse handle(long userId, String data, UserSession session) {
         if ("local_movies".equals(data)) {
             Map<Integer, String> genres = movieService.getGenres();
+
             if (genres.isEmpty()) {
-                return BotResponse.photo("images/base_movies.jpg",
-                        "В базе пока нет жанров.", BotKeyboards.backKeyboard());
+                return BotResponse.photo(
+                        "images/base_movies.jpg",
+                        "В базе пока нет жанров.",
+                        BotKeyboards.backKeyboard()
+                );
             }
-            return BotResponse.photo("images/base_movies.jpg",
-                    "🎬 <b>Выбери жанр:</b>", genreKeyboard(genres));
+
+            return BotResponse.photo(
+                    "images/base_movies.jpg",
+                    "🎬 <b>Выбери жанр:</b>",
+                    genreKeyboard(genres, "genre_")
+            );
         }
 
         if ("random_local".equals(data)) {
             Map<Integer, String> genres = movieService.getGenres();
+
             if (genres.isEmpty()) {
-                return BotResponse.photo("images/random_base.jpg",
-                        "В базе пока нет фильмов.", BotKeyboards.backKeyboard());
+                return BotResponse.photo(
+                        "images/random_base.jpg",
+                        "В базе пока нет фильмов.",
+                        BotKeyboards.backKeyboard()
+                );
             }
-            return BotResponse.photo("images/random_base.jpg",
+
+            return BotResponse.photo(
+                    "images/random_base.jpg",
                     "🎲 <b>Выбери жанр для случайного фильма:</b>",
-                    genreKeyboardForRandom(genres));
+                    genreKeyboard(genres, "random_genre_")
+            );
         }
 
         if (data.startsWith("genre_")) {
             int genreId = Integer.parseInt(data.substring("genre_".length()));
             List<Movie> movies = movieService.getTopMoviesByGenreList(genreId);
+
             if (movies.isEmpty()) {
-                return BotResponse.photo("images/base_movies.jpg",
-                        "В этом жанре пока нет фильмов.", BotKeyboards.backWithAddKeyboard());
+                return BotResponse.photo(
+                        "images/base_movies.jpg",
+                        "В этом жанре пока нет фильмов.",
+                        BotKeyboards.backWithAddKeyboard()
+                );
             }
+
             StringBuilder sb = new StringBuilder("🏆 ТОП-10 ФИЛЬМОВ\n\n");
             int position = 1;
+
             for (Movie m : movies) {
-                sb.append(position++).append(". ")
-                        .append(HtmlUtils.escape(m.getTitle())).append(" — ⭐ ")
-                        .append(m.getRating()).append("\n");
+                sb.append(position++)
+                        .append(". ")
+                        .append(HtmlUtils.escape(m.getTitle()))
+                        .append(" — ⭐ ")
+                        .append(m.getRating())
+                        .append("\n");
             }
-            return BotResponse.photo("images/base_movies.jpg", sb.toString(), baseMoviesKeyboard(movies));
+
+            return BotResponse.photo(
+                    "images/base_movies.jpg",
+                    sb.toString(),
+                    baseMoviesKeyboard(movies)
+            );
         }
 
         if (data.startsWith("random_genre_")) {
-            int genreId = Integer.parseInt(data.substring("random_genre_".length()));
+            int genreId = Integer.parseInt(
+                    data.substring("random_genre_".length())
+            );
+
             Movie movie = movieService.getRandomFromBaseMovie(genreId);
+
             if (movie == null) {
-                return BotResponse.photo("images/random_base.jpg",
-                        "В этом жанре пока нет фильмов.", BotKeyboards.backWithAddKeyboard());
+                return BotResponse.photo(
+                        "images/random_base.jpg",
+                        "В этом жанре пока нет фильмов.",
+                        BotKeyboards.backWithAddKeyboard()
+                );
             }
+
             String text = "🎬 <b>" + HtmlUtils.escape(movie.getTitle()) + "</b>\n\n"
                     + HtmlUtils.escape(movie.getDesc()) + "\n\n"
                     + "⭐ IMDb: " + movie.getRating();
-            return BotResponse.photo("images/random_base.jpg", text, movieFromBaseKeyboard(movie));
+
+            return BotResponse.photo(
+                    "images/random_base.jpg",
+                    text,
+                    movieFromBaseKeyboard(movie)
+            );
         }
 
         if (data.startsWith("add_from_base_")) {
-            int movieId = Integer.parseInt(data.substring("add_from_base_".length()));
+            int movieId = Integer.parseInt(
+                    data.substring("add_from_base_".length())
+            );
+
             AddMovieResult result = movieService.addMovie(userId, movieId);
 
-            String message = switch (result) {
-                case ADDED -> "✅ Фильм добавлен в твою подборку!";
-                case ALREADY_EXISTS -> "ℹ️ Этот фильм уже есть в твоей подборке.";
-                case ERROR -> "Не удалось добавить фильм. Попробуй ещё раз.";
-            };
+            String message = AddMovieMessages.getMessage(result);
 
-            return BotResponse.photo("images/welcome.jpg", message, BotKeyboards.mainMenu());
+            return BotResponse.photo(
+                    "images/welcome.jpg",
+                    message,
+                    BotKeyboards.mainMenu()
+            );
         }
 
         return BotResponse.textOnly("Неизвестная команда.");
     }
 
-    private List<List<Button>> genreKeyboard(Map<Integer, String> genres) {
+    /**
+     * Создаёт клавиатуру выбора жанра.
+     * callbackPrefix определяет тип действия:
+     * genre_ или random_genre_.
+     */
+    private List<List<Button>> genreKeyboard(
+            Map<Integer, String> genres,
+            String callbackPrefix
+    ) {
         List<List<Button>> rows = new ArrayList<>();
-        List<Map.Entry<Integer, String>> entries = new ArrayList<>(genres.entrySet());
-        for (int i = 0; i < entries.size(); i += 2) {
-            List<Button> row = new ArrayList<>();
-            row.add(new Button(entries.get(i).getValue(), "genre_" + entries.get(i).getKey()));
-            if (i + 1 < entries.size()) {
-                row.add(new Button(entries.get(i + 1).getValue(), "genre_" + entries.get(i + 1).getKey()));
-            }
-            rows.add(row);
-        }
-        rows.add(List.of(new Button("⬅ Главное меню", "main_menu")));
-        return rows;
-    }
+        List<Map.Entry<Integer, String>> entries =
+                new ArrayList<>(genres.entrySet());
 
-    private List<List<Button>> genreKeyboardForRandom(Map<Integer, String> genres) {
-        List<List<Button>> rows = new ArrayList<>();
-        List<Map.Entry<Integer, String>> entries = new ArrayList<>(genres.entrySet());
         for (int i = 0; i < entries.size(); i += 2) {
             List<Button> row = new ArrayList<>();
-            row.add(new Button(entries.get(i).getValue(), "random_genre_" + entries.get(i).getKey()));
+
+            row.add(new Button(
+                    entries.get(i).getValue(),
+                    callbackPrefix + entries.get(i).getKey()
+            ));
+
             if (i + 1 < entries.size()) {
-                row.add(new Button(entries.get(i + 1).getValue(), "random_genre_" + entries.get(i + 1).getKey()));
+                row.add(new Button(
+                        entries.get(i + 1).getValue(),
+                        callbackPrefix + entries.get(i + 1).getKey()
+                ));
             }
+
             rows.add(row);
         }
-        rows.add(List.of(new Button("⬅ Главное меню", "main_menu")));
-        return rows;
+
+        return BotKeyboards.withMainMenu(rows);
     }
 
     private List<List<Button>> baseMoviesKeyboard(List<Movie> movies) {
         List<List<Button>> rows = new ArrayList<>();
+
         for (Movie m : movies) {
-            rows.add(List.of(new Button("➕ " + m.getTitle() + " — ⭐ " + m.getRating(),
-                    "add_from_base_" + m.getId())));
+            rows.add(List.of(
+                    new Button(
+                            "➕ " + m.getTitle() + " — ⭐ " + m.getRating(),
+                            "add_from_base_" + m.getId()
+                    )
+            ));
         }
+
         rows.add(List.of(new Button("⬅ Назад", "local_movies")));
-        rows.add(List.of(new Button("⬅ Главное меню", "main_menu")));
-        return rows;
+
+        return BotKeyboards.withMainMenu(rows);
     }
 
     private List<List<Button>> movieFromBaseKeyboard(Movie movie) {
-        return List.of(
-                List.of(new Button("➕ Добавить в подборку", "add_from_base_" + movie.getId())),
-                List.of(new Button("🎲 Ещё случайный", "random_local")),
-                List.of(new Button("⬅ Главное меню", "main_menu"))
+        return BotKeyboards.withMainMenu(
+                List.of(
+                        List.of(new Button(
+                                "➕ Добавить в подборку",
+                                "add_from_base_" + movie.getId()
+                        )),
+                        List.of(new Button("🎲 Ещё случайный", "random_local"))
+                )
         );
     }
 }

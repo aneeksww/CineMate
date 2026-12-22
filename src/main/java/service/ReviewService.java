@@ -1,56 +1,29 @@
-
 package service;
 
-import database.DBConnection;
 import model.Review;
 import model.Movie;
+import repository.IMovieRepository;
 import util.HtmlUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
 public class ReviewService {
 
     private static final Logger log = LoggerFactory.getLogger(ReviewService.class);
-    private final DBConnection dbConnection;
 
-    public ReviewService(DBConnection dbConnection) {
-        this.dbConnection = dbConnection;
+    private final IMovieRepository movieRepository;
+
+    public ReviewService(IMovieRepository movieRepository) {
+        this.movieRepository = movieRepository;
     }
 
     public String getUserReviews(long userId) {
-        String sql = "SELECT r.id, m.title, r.rating, r.comment, r.rate_date " +
-                "FROM reviews r " +
-                "JOIN movies m ON m.id = r.movie_id " +
-                "WHERE r.tg_id = ? " +
-                "ORDER BY r.rate_date DESC";
+        List<Review> reviews = movieRepository.getUserReviews(userId);
 
-        List<Review> reviews = new ArrayList<>();
-
-        try (Connection connection = dbConnection.getConnection();
-             PreparedStatement stmt = connection.prepareStatement(sql)) {
-
-            stmt.setLong(1, userId);
-            try (ResultSet rs = stmt.executeQuery()) {
-                while (rs.next()) {
-                    reviews.add(new Review(
-                            rs.getInt("id"),
-                            rs.getString("title"),
-                            rs.getInt("rating"),
-                            rs.getString("comment"),
-                            rs.getString("rate_date")
-                    ));
-                }
-            }
-
-        } catch (SQLException e) {
-            log.error("Ошибка при получении отзывов для пользователя {}", userId, e);
+        if (reviews == null) {
             return "Ошибка при получении отзывов.";
         }
 
@@ -59,114 +32,57 @@ public class ReviewService {
         }
 
         StringBuilder sb = new StringBuilder("Ваши отзывы:\n\n");
+
         for (Review r : reviews) {
             sb.append("🎬 ").append(HtmlUtils.escape(r.getMovieTitle()))
                     .append(" — ⭐ ").append(r.getRating())
-                    .append("\n").append(HtmlUtils.escape(r.getComment())).append("\n\n");
+                    .append("\n").append(HtmlUtils.escape(r.getComment()))
+                    .append("\n\n");
         }
+
         return sb.toString();
     }
 
     public List<Review> getUserReviewsList(long userId) {
-        String sql = "SELECT r.id, m.title, r.rating, r.comment, r.rate_date " +
-                "FROM reviews r " +
-                "JOIN movies m ON m.id = r.movie_id " +
-                "WHERE r.tg_id = ? " +
-                "ORDER BY r.rate_date DESC";
-
-        List<Review> reviews = new ArrayList<>();
-
-        try (Connection connection = dbConnection.getConnection();
-             PreparedStatement stmt = connection.prepareStatement(sql)) {
-
-            stmt.setLong(1, userId);
-            try (ResultSet rs = stmt.executeQuery()) {
-                while (rs.next()) {
-                    reviews.add(new Review(
-                            rs.getInt("id"),
-                            rs.getString("title"),
-                            rs.getInt("rating"),
-                            rs.getString("comment"),
-                            rs.getString("rate_date")
-                    ));
-                }
-            }
-
-        } catch (SQLException e) {
-            log.error("Ошибка при получении списка отзывов пользователя {}", userId, e);
-        }
-        return reviews;
+        List<Review> reviews = movieRepository.getUserReviews(userId);
+        return reviews == null ? new ArrayList<>() : reviews;
     }
 
     public List<Movie> getUserMoviesForReview(long userId) {
-        String sql = "SELECT m.id, m.title, m.description, m.imdb_rating " +
-                "FROM movies m " +
-                "JOIN user_movies um ON um.movie_id = m.id " +
-                "WHERE um.tg_id = ?";
+        return movieRepository.getUserMoviesForReview(userId);
+    }
 
-        List<Movie> movies = new ArrayList<>();
+    public boolean userHasMovie(long userId, int movieId) {
+        return movieRepository.userHasMovie(userId, movieId);
+    }
 
-        try (Connection connection = dbConnection.getConnection();
-             PreparedStatement stmt = connection.prepareStatement(sql)) {
-
-            stmt.setLong(1, userId);
-            try (ResultSet rs = stmt.executeQuery()) {
-                while (rs.next()) {
-                    movies.add(new Movie(
-                            rs.getInt("id"),
-                            rs.getString("title"),
-                            "Неизвестно",
-                            rs.getString("description"),
-                            String.valueOf(rs.getDouble("imdb_rating"))
-                    ));
-                }
-            }
-        } catch (SQLException e) {
-            log.error("Ошибка при получении фильмов для отзыва пользователя {}", userId, e);
-        }
-        return movies;
+    public boolean userOwnsReview(long userId, int reviewId) {
+        return movieRepository.userOwnsReview(userId, reviewId);
     }
 
     public String deleteReview(long userId, int reviewId) {
-        String sql = "DELETE FROM reviews WHERE id = ? AND tg_id = ?";
+        int result = movieRepository.deleteReview(userId, reviewId);
 
-        try (Connection connection = dbConnection.getConnection();
-             PreparedStatement stmt = connection.prepareStatement(sql)) {
-
-            stmt.setInt(1, reviewId);
-            stmt.setLong(2, userId);
-
-            int rows = stmt.executeUpdate();
-            if (rows > 0) {
-                return "🗑 Отзыв удалён.";
-            } else {
-                return "Отзыв не найден.";
-            }
-
-        } catch (SQLException e) {
-            log.error("Ошибка при удалении отзыва {} пользователя {}", reviewId, userId, e);
-            return "Ошибка при удалении отзыва.";
+        if (result > 0) {
+            return "🗑 Отзыв удалён.";
         }
+
+        if (result == 0) {
+            return "Отзыв не найден.";
+        }
+
+        log.error("Не удалось удалить отзыв {} пользователя {}", reviewId, userId);
+        return "Ошибка при удалении отзыва.";
     }
 
     public String addReview(long userId, int movieId, int rating, String comment) {
-        String sql = "INSERT INTO reviews (tg_id, movie_id, rating, comment, rate_date) " +
-                "VALUES (?, ?, ?, ?, datetime('now'))";
+        boolean added = movieRepository.addReview(userId, movieId, rating, comment);
 
-        try (Connection connection = dbConnection.getConnection();
-             PreparedStatement stmt = connection.prepareStatement(sql)) {
-
-            stmt.setLong(1, userId);
-            stmt.setInt(2, movieId);
-            stmt.setInt(3, rating);
-            stmt.setString(4, comment);
-
-            stmt.executeUpdate();
+        if (added) {
             return "✅ Отзыв успешно добавлен!";
-
-        } catch (SQLException e) {
-            log.error("Ошибка при добавлении отзыва от пользователя {}", userId, e);
-            return "Ошибка при добавлении отзыва.";
         }
+
+        log.error("Не удалось добавить отзыв от пользователя {}", userId);
+        return "Ошибка при добавлении отзыва.";
     }
 }

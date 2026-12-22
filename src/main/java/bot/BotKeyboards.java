@@ -29,4 +29,13 @@ public final class BotKeyboards {
                 List.of(new Button("⬅ Главное меню", "main_menu"))
         );
     }
+
+    public static List<List<Button>> withMainMenu(
+            List<List<Button>> rows
+    ) {
+        List<List<Button>> result = new java.util.ArrayList<>(rows);
+        result.add(List.of(new Button("⬅ Главное меню", "main_menu")));
+        return List.copyOf(result);
+    }
+
 }

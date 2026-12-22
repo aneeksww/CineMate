@@ -1,4 +1,3 @@
-
 package bot;
 
 import model.Movie;
@@ -50,10 +49,11 @@ public class ReviewCallbackHandler implements ICallbackHandler {
 
             String text = reviewService.getUserReviews(userId);
 
-            List<List<Button>> kb = List.of(
-                    List.of(new Button("➕ Написать отзыв", "write_review")),
-                    List.of(new Button("🗑 Удалить отзыв", "delete_review_menu")),
-                    List.of(new Button("⬅ Главное меню", "main_menu"))
+            List<List<Button>> kb = BotKeyboards.withMainMenu(
+                    List.of(
+                            List.of(new Button("➕ Написать отзыв", "write_review")),
+                            List.of(new Button("🗑 Удалить отзыв", "delete_review_menu"))
+                    )
             );
 
             return BotResponse.photo("images/reviews_list.jpg", text, kb);
@@ -116,10 +116,8 @@ public class ReviewCallbackHandler implements ICallbackHandler {
 
             int movieId = Integer.parseInt(data.substring("revmovie_".length()));
 
-            List<Movie> movies = reviewService.getUserMoviesForReview(userId);
-
-            boolean movieBelongsToUser = movies != null && movies.stream()
-                    .anyMatch(movie -> movie.getId() == movieId);
+            boolean movieBelongsToUser =
+                    reviewService.userHasMovie(userId, movieId);
 
             if (!movieBelongsToUser) {
                 session.clearAll();
@@ -186,10 +184,8 @@ public class ReviewCallbackHandler implements ICallbackHandler {
 
             int reviewId = Integer.parseInt(data.substring("delreview_".length()));
 
-            List<Review> reviews = reviewService.getUserReviewsList(userId);
-
-            boolean reviewBelongsToUser = reviews != null && reviews.stream()
-                    .anyMatch(review -> review.getId() == reviewId);
+            boolean reviewBelongsToUser =
+                    reviewService.userOwnsReview(userId, reviewId);
 
             if (!reviewBelongsToUser) {
                 session.clearAll();

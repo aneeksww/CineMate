@@ -171,11 +171,7 @@ public class BotLogic {
             );
         }
 
-        String message = switch (result) {
-            case ADDED -> "✅ Фильм добавлен в твою подборку!";
-            case ALREADY_EXISTS -> "ℹ️ Этот фильм уже есть в твоей подборке.";
-            case ERROR -> "Не удалось добавить фильм. Попробуй ещё раз.";
-        };
+        String message = AddMovieMessages.getMessage(result);
 
         return BotResponse.photo(
                 "images/welcome.jpg",

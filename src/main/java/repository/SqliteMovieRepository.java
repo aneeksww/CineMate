@@ -1,9 +1,9 @@
-
 package repository;
 
 import database.DBConnection;
 import model.ApiMovie;
 import model.Movie;
+import model.Review;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -172,9 +172,9 @@ public class SqliteMovieRepository implements IMovieRepository {
 
             if (rowsAffected == 1) {
                 return AddMovieResult.ADDED;
-            } else {
-                return AddMovieResult.ALREADY_EXISTS;
             }
+
+            return AddMovieResult.ALREADY_EXISTS;
 
         } catch (SQLException e) {
             log.error("Ошибка при добавлении фильма в подборку", e);
@@ -256,7 +256,11 @@ public class SqliteMovieRepository implements IMovieRepository {
 
     @Override
     public boolean isPopularMoviesImportCompleted() {
-        String sql = "SELECT setting_value FROM app_settings WHERE setting_key = 'popular_movies_loaded'";
+        String sql = """
+                SELECT setting_value
+                FROM app_settings
+                WHERE setting_key = 'popular_movies_loaded'
+                """;
 
         try (Connection conn = dbConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql);
@@ -272,7 +276,10 @@ public class SqliteMovieRepository implements IMovieRepository {
 
     @Override
     public boolean markPopularMoviesImportCompleted() {
-        String sql = "INSERT OR REPLACE INTO app_settings (setting_key, setting_value) VALUES ('popular_movies_loaded', 'true')";
+        String sql = """
+                INSERT OR REPLACE INTO app_settings (setting_key, setting_value)
+                VALUES ('popular_movies_loaded', 'true')
+                """;
 
         try (Connection conn = dbConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -342,9 +349,9 @@ public class SqliteMovieRepository implements IMovieRepository {
         }
 
         String insertSql = """
-            INSERT OR IGNORE INTO movie_genres (movie_id, genre_id)
-            VALUES (?, ?)
-            """;
+                INSERT OR IGNORE INTO movie_genres (movie_id, genre_id)
+                VALUES (?, ?)
+                """;
 
         try (PreparedStatement insertStmt = conn.prepareStatement(insertSql)) {
             for (int genreId : genreIds) {
@@ -358,14 +365,44 @@ public class SqliteMovieRepository implements IMovieRepository {
     }
 
     @Override
+    public boolean userHasMovie(long userId, int movieId) {
+        String sql = """
+                SELECT 1
+                FROM user_movies
+                WHERE tg_id = ? AND movie_id = ?
+                LIMIT 1
+                """;
+
+        try (Connection conn = dbConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setLong(1, userId);
+            stmt.setInt(2, movieId);
+
+            try (ResultSet rs = stmt.executeQuery()) {
+                return rs.next();
+            }
+
+        } catch (SQLException e) {
+            log.error(
+                    "Ошибка при проверке принадлежности фильма {} пользователю {}",
+                    movieId,
+                    userId,
+                    e
+            );
+            return false;
+        }
+    }
+
+    @Override
     public List<Movie> getUserMovies(long userId) {
         String sql = """
-            SELECT m.id, m.title, m.description, m.imdb_rating
-            FROM movies m
-            JOIN user_movies um ON um.movie_id = m.id
-            WHERE um.tg_id = ?
-            ORDER BY m.title
-            """;
+                SELECT m.id, m.title, m.description, m.imdb_rating
+                FROM movies m
+                JOIN user_movies um ON um.movie_id = m.id
+                WHERE um.tg_id = ?
+                ORDER BY m.title
+                """;
 
         List<Movie> movies = new ArrayList<>();
 
@@ -396,13 +433,13 @@ public class SqliteMovieRepository implements IMovieRepository {
     @Override
     public Movie getRandomFromUser(long userId) {
         String sql = """
-            SELECT m.id, m.title, m.description, m.imdb_rating
-            FROM movies m
-            JOIN user_movies um ON um.movie_id = m.id
-            WHERE um.tg_id = ?
-            ORDER BY RANDOM()
-            LIMIT 1
-            """;
+                SELECT m.id, m.title, m.description, m.imdb_rating
+                FROM movies m
+                JOIN user_movies um ON um.movie_id = m.id
+                WHERE um.tg_id = ?
+                ORDER BY RANDOM()
+                LIMIT 1
+                """;
 
         try (Connection conn = dbConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -431,9 +468,9 @@ public class SqliteMovieRepository implements IMovieRepository {
     @Override
     public boolean deleteFromUserCollection(long userId, int movieId) {
         String sql = """
-            DELETE FROM user_movies
-            WHERE tg_id = ? AND movie_id = ?
-            """;
+                DELETE FROM user_movies
+                WHERE tg_id = ? AND movie_id = ?
+                """;
 
         try (Connection conn = dbConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -445,6 +482,149 @@ public class SqliteMovieRepository implements IMovieRepository {
 
         } catch (SQLException e) {
             log.error("Ошибка при удалении фильма из подборки", e);
+            return false;
+        }
+    }
+
+    // -------------------- Отзывы --------------------
+
+    @Override
+    public List<Review> getUserReviews(long userId) {
+        String sql = """
+                SELECT r.id, m.title, r.rating, r.comment, r.rate_date
+                FROM reviews r
+                JOIN movies m ON m.id = r.movie_id
+                WHERE r.tg_id = ?
+                ORDER BY r.rate_date DESC
+                """;
+
+        List<Review> reviews = new ArrayList<>();
+
+        try (Connection conn = dbConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setLong(1, userId);
+
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    reviews.add(new Review(
+                            rs.getInt("id"),
+                            rs.getString("title"),
+                            rs.getInt("rating"),
+                            rs.getString("comment"),
+                            rs.getString("rate_date")
+                    ));
+                }
+            }
+
+            return reviews;
+
+        } catch (SQLException e) {
+            log.error("Ошибка при получении отзывов пользователя {}", userId, e);
+            return null;
+        }
+    }
+
+    @Override
+    public List<Movie> getUserMoviesForReview(long userId) {
+        String sql = """
+                SELECT m.id, m.title, m.description, m.imdb_rating
+                FROM movies m
+                JOIN user_movies um ON um.movie_id = m.id
+                WHERE um.tg_id = ?
+                """;
+
+        List<Movie> movies = new ArrayList<>();
+
+        try (Connection conn = dbConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setLong(1, userId);
+
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    movies.add(new Movie(
+                            rs.getInt("id"),
+                            rs.getString("title"),
+                            "Неизвестно",
+                            rs.getString("description"),
+                            String.valueOf(rs.getDouble("imdb_rating"))
+                    ));
+                }
+            }
+
+        } catch (SQLException e) {
+            log.error("Ошибка при получении фильмов для отзыва пользователя {}", userId, e);
+        }
+
+        return movies;
+    }
+
+    @Override
+    public boolean userOwnsReview(long userId, int reviewId) {
+        String sql = """
+                SELECT 1
+                FROM reviews
+                WHERE tg_id = ? AND id = ?
+                LIMIT 1
+                """;
+
+        try (Connection conn = dbConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setLong(1, userId);
+            stmt.setInt(2, reviewId);
+
+            try (ResultSet rs = stmt.executeQuery()) {
+                return rs.next();
+            }
+
+        } catch (SQLException e) {
+            log.error("Ошибка проверки отзыва {} пользователя {}", reviewId, userId, e);
+            return false;
+        }
+    }
+
+    @Override
+    public int deleteReview(long userId, int reviewId) {
+        String sql = """
+                DELETE FROM reviews
+                WHERE id = ? AND tg_id = ?
+                """;
+
+        try (Connection conn = dbConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setInt(1, reviewId);
+            stmt.setLong(2, userId);
+
+            return stmt.executeUpdate();
+
+        } catch (SQLException e) {
+            log.error("Ошибка при удалении отзыва {} пользователя {}", reviewId, userId, e);
+            return -1;
+        }
+    }
+
+    @Override
+    public boolean addReview(long userId, int movieId, int rating, String comment) {
+        String sql = """
+                INSERT INTO reviews (tg_id, movie_id, rating, comment, rate_date)
+                VALUES (?, ?, ?, ?, datetime('now'))
+                """;
+
+        try (Connection conn = dbConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setLong(1, userId);
+            stmt.setInt(2, movieId);
+            stmt.setInt(3, rating);
+            stmt.setString(4, comment);
+
+            return stmt.executeUpdate() > 0;
+
+        } catch (SQLException e) {
+            log.error("Ошибка при добавлении отзыва от пользователя {}", userId, e);
             return false;
         }
     }

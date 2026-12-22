@@ -71,4 +71,7 @@ public class CollectionService {
     public List<Movie> getUserMoviesList(long userId) {
         return movieRepository.getUserMovies(userId);
     }
+    public boolean userHasMovie(long userId, int movieId) {
+        return movieRepository.userHasMovie(userId, movieId);
+    }
 }

@@ -388,6 +388,9 @@ class BotLogicTest {
     void testReviewFlow() {
         ReviewService reviewService = mock(ReviewService.class);
 
+        when(reviewService.userHasMovie(1L, 1))
+                .thenReturn(true);
+
         when(reviewService.getUserMoviesForReview(1L))
                 .thenReturn(List.of(
                         new Movie(
