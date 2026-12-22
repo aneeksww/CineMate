@@ -155,12 +155,16 @@ class ReviewServiceTest {
 
     @Test
     void testGetUserReviewsEscapesHtml() throws SQLException {
-        insertMovie(1, "<Matrix>", "Movie", 8.7);
-        insertReview(100L, 1, 9, "<script>alert('test')</script>");
+        insertMovie(1, "<Matrix> & \"Best\" 'Film'", "Movie", 8.7);
+        insertReview(100L, 1, 9,
+                "<script>alert('test')</script> & \"quote\"");
 
         String result = reviewService.getUserReviews(100L);
 
         assertTrue(result.contains("&lt;Matrix&gt;"));
+        assertTrue(result.contains("&amp;"));
+        assertTrue(result.contains("&quot;"));
+        assertTrue(result.contains("&#39;"));
         assertTrue(result.contains("&lt;script&gt;"));
         assertFalse(result.contains("<script>"));
     }
@@ -195,11 +199,17 @@ class ReviewServiceTest {
                 reviewService.getUserReviewsList(100L);
 
         assertEquals(2, reviews.size());
+
         assertTrue(reviews.stream().anyMatch(
                 review -> review.getMovieTitle().equals("Interstellar")
         ));
+
         assertTrue(reviews.stream().anyMatch(
                 review -> review.getMovieTitle().equals("Matrix")
+        ));
+
+        assertTrue(reviews.stream().noneMatch(
+                review -> review.getComment().equals("Другой пользователь")
         ));
     }
 
@@ -230,11 +240,17 @@ class ReviewServiceTest {
                 reviewService.getUserMoviesForReview(100L);
 
         assertEquals(2, movies.size());
+
         assertTrue(movies.stream().anyMatch(
                 movie -> movie.getTitle().equals("Interstellar")
         ));
+
         assertTrue(movies.stream().anyMatch(
                 movie -> movie.getTitle().equals("Matrix")
+        ));
+
+        assertFalse(movies.stream().anyMatch(
+                movie -> movie.getTitle().equals("Inception")
         ));
     }
 
@@ -248,7 +264,6 @@ class ReviewServiceTest {
         assertNotNull(movies);
         assertTrue(movies.isEmpty());
     }
-
 
     @Test
     void testDeleteReviewSuccessfully() throws SQLException {
@@ -266,13 +281,11 @@ class ReviewServiceTest {
             reviewId = resultSet.getInt("id");
         }
 
-        // ResultSet и соединение уже закрыты
         String result = reviewService.deleteReview(100L, reviewId);
 
         assertEquals("🗑 Отзыв удалён.", result);
         assertTrue(reviewService.getUserReviewsList(100L).isEmpty());
     }
-
 
     @Test
     void testDeleteReviewWhenReviewDoesNotExist() {

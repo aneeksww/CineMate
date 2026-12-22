@@ -39,6 +39,45 @@ class CollectionServiceTest {
     }
 
     @Test
+    void getUserMoviesEscapesAllHtmlSpecialCharacters() throws SQLException {
+        when(resultSet.next()).thenReturn(true, false);
+        when(resultSet.getInt("id")).thenReturn(1);
+        when(resultSet.getString("title"))
+                .thenReturn("Tom & Jerry <Movie> \"Best\" 'Film'");
+        when(resultSet.getString("description")).thenReturn("Description");
+        when(resultSet.getDouble("imdb_rating")).thenReturn(8.0);
+
+        String result = collectionService.getUserMovies(123L);
+
+        assertTrue(result.contains(
+                "Tom &amp; Jerry &lt;Movie&gt; &quot;Best&quot; &#39;Film&#39;"
+        ));
+        assertFalse(result.contains("Tom & Jerry <Movie>"));
+    }
+
+    @Test
+    void getRandomFromUserClosesJdbcResources() throws SQLException {
+        when(resultSet.next()).thenReturn(false);
+
+        collectionService.getRandomFromUser(123L);
+
+        verify(resultSet).close();
+        verify(statement).close();
+        verify(connection).close();
+    }
+
+    @Test
+    void getUserMoviesClosesJdbcResources() throws SQLException {
+        when(resultSet.next()).thenReturn(false);
+
+        collectionService.getUserMovies(123L);
+
+        verify(resultSet).close();
+        verify(statement).close();
+        verify(connection).close();
+    }
+
+    @Test
     void getUserMoviesReturnsMovies() throws SQLException {
         when(resultSet.next()).thenReturn(true, false);
         when(resultSet.getInt("id")).thenReturn(1);
