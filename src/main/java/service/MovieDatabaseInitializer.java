@@ -31,18 +31,18 @@ public class MovieDatabaseInitializer {
 
         for (String title : popularMovies) {
 
-            logger.info("Ищу фильм: " + title);
+            logger.info("Ищу фильм: {}", title);
 
             MovieSearchResult result = movieService.searchMovieByTitle(title);
 
             if (result.getStatus() == MovieSearchStatus.NOT_FOUND) {
-                logger.info("Не найден: " + title);
+                logger.info("Не найден: {}", title);
                 notFound++;
                 continue;
             }
 
             if (result.getStatus() == MovieSearchStatus.ERROR) {
-                logger.error("Ошибка запроса к OMDb для фильма: " + title);
+                logger.error("Ошибка запроса к OMDb для фильма: {}", title);
                 errors++;
                 continue;
             }
@@ -53,10 +53,10 @@ public class MovieDatabaseInitializer {
 
             if (saveResult.isSuccess()) {
                 saved++;
-                logger.info("Сохранён: " + title);
+                logger.info("Сохранён: {}", title);
             } else {
                 errors++;
-                logger.error("Ошибка сохранения: " + title);
+                logger.error("Ошибка сохранения: {}", title);
             }
         }
 

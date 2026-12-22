@@ -17,6 +17,7 @@ public class ExternalMovieApi {
     private final HttpClient client = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
+
     private final String apiKey;
     private final ObjectMapper mapper = new ObjectMapper();
 
@@ -63,7 +64,16 @@ public class ExternalMovieApi {
         if (json == null || json.isEmpty()) {
             throw new IllegalStateException("OMDb API returned an empty response.");
         }
-        if (json.get("Response").asText().equals("False")) {
+
+        JsonNode responseNode = json.get("Response");
+
+        if (responseNode == null || responseNode.isNull()) {
+            throw new IllegalStateException(
+                    "OMDb API response does not contain the Response field."
+            );
+        }
+
+        if ("False".equalsIgnoreCase(responseNode.asText())) {
             return null;
         }
 
