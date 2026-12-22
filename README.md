@@ -50,52 +50,80 @@ CineMate/
 ├── src/
 │   ├── main/
 │   │   ├── java/
-│   │   │   ├── bot/
-│   │   │   │   ├── BotLogic.java
-│   │   │   │   ├── ReviewCallbackHandler.java
-│   │   │   │   ├── CollectionCallbackHandler.java
-│   │   │   │   ├── BotKeyboards.java
-│   │   │   │   └── HtmlUtils.java
-│   │   │   │
-│   │   │   ├── service/
-│   │   │   │   ├── MovieService.java
-│   │   │   │   ├── CollectionService.java
-│   │   │   │   ├── ReviewService.java
-│   │   │   │   └── SharedCollectionService.java
-│   │   │   │
-│   │   │   ├── repository/
-│   │   │   │   ├── IMovieRepository.java
-│   │   │   │   ├── SqliteMovieRepository.java
-│   │   │   │   └── ...
-│   │   │   │
-│   │   │   ├── database/
-│   │   │   │   ├── DBConnection.java
-│   │   │   │   └── MovieDatabaseInitializer.java
-│   │   │   │
 │   │   │   ├── api/
 │   │   │   │   └── ExternalMovieApi.java
 │   │   │   │
+│   │   │   ├── bot/
+│   │   │   │   ├── BaseMovieCallbackHandler.java
+│   │   │   │   ├── BotKeyboards.java
+│   │   │   │   ├── BotLogic.java
+│   │   │   │   ├── BotResponse.java
+│   │   │   │   ├── Button.java
+│   │   │   │   ├── CineMateBot.java
+│   │   │   │   ├── CollectionCallbackHandler.java
+│   │   │   │   ├── HtmlUtils.java
+│   │   │   │   ├── ICallbackHandler.java
+│   │   │   │   ├── Main.java
+│   │   │   │   ├── ReviewCallbackHandler.java
+│   │   │   │   └── UserSession.java
+│   │   │   │
+│   │   │   ├── data/
+│   │   │   │   └── UserData.java
+│   │   │   │
+│   │   │   ├── database/
+│   │   │   │   └── DBConnection.java
+│   │   │   │
 │   │   │   ├── model/
+│   │   │   │   ├── ApiMovie.java
 │   │   │   │   ├── Movie.java
 │   │   │   │   └── Review.java
+│   │   │   │
+│   │   │   ├── repository/
+│   │   │   │   ├── AddMovieResult.java
+│   │   │   │   ├── IMovieRepository.java
+│   │   │   │   ├── SaveMovieResult.java
+│   │   │   │   └── SqliteMovieRepository.java
+│   │   │   │
+│   │   │   ├── service/
+│   │   │   │   ├── CollectionService.java
+│   │   │   │   ├── ImportResult.java
+│   │   │   │   ├── MovieDatabaseInitializer.java
+│   │   │   │   ├── MovieSearchResult.java
+│   │   │   │   ├── MovieSearchStatus.java
+│   │   │   │   ├── MovieService.java
+│   │   │   │   ├── ReviewService.java
+│   │   │   │   └── SharedCollectionService.java
 │   │   │   │
 │   │   │   └── util/
 │   │   │       └── HtmlUtils.java
 │   │   │
 │   │   └── resources/
-│   │       └── init.sql
+│   │       ├── images/
+│   │       ├── init.sql
+│   │       └── logback.xml
 │   │
 │   └── test/
 │       └── java/
+│           ├── api/
+│           │   └── ExternalMovieApiTest.java
+│           │
 │           ├── bot/
-│           ├── service/
-│           ├── database/
-│           └── util/
+│           │   ├── BotLogicTest.java
+│           │   ├── CallbackHandlerTest.java
+│           │   └── HtmlUtilsTest.java
+│           │
+│           ├── repository/
+│           │   └── SqliteMovieRepositoryTest.java
+│           │
+│           └── service/
+│               ├── CollectionServiceTest.java
+│               ├── MovieServiceTest.java
+│               ├── ReviewServiceTest.java
+│               └── SharedCollectionServiceTest.java
 │
 ├── pom.xml
 └── README.md
 ```
-
 ## ⚙️ Настройка и запуск
 
 ### 1. Клонирование репозитория
@@ -111,7 +139,7 @@ cd CineMate
 
 | Переменная | Назначение |
 |---|---|
-| `TELEGRAM_BOT_TOKEN` | Токен Telegram-бота |
+| `BOT_TOKEN` | Токен Telegram-бота |
 | `BOT_USERNAME` | Имя Telegram-бота |
 | `OMDB_API_KEY` | Ключ OMDb API |
 
