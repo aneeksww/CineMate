@@ -1,7 +1,9 @@
+
 package service;
 
 import database.DBConnection;
 import model.Movie;
+import util.HtmlUtils;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -57,7 +59,7 @@ public class CollectionService {
 
         StringBuilder sb = new StringBuilder("Ваша подборка:\n\n");
         for (Movie m : movies) {
-            sb.append("🎬 ").append(escapeHtml(m.getTitle()))
+            sb.append("🎬 ").append(HtmlUtils.escape(m.getTitle()))
                     .append(" — ⭐ ").append(m.getRating()).append("\n");
         }
         return sb.toString();
@@ -76,8 +78,8 @@ public class CollectionService {
             stmt.setLong(1, userId);
             try (ResultSet rs = stmt.executeQuery()) {
                 if (rs.next()) {
-                    return "🎬 " + escapeHtml(rs.getString("title")) + "\n\n" +
-                            escapeHtml(rs.getString("description")) + "\n\n" +
+                    return "🎬 " + HtmlUtils.escape(rs.getString("title")) + "\n\n" +
+                            HtmlUtils.escape(rs.getString("description")) + "\n\n" +
                             "⭐ IMDb: " + rs.getDouble("imdb_rating");
                 }
             }
@@ -138,17 +140,5 @@ public class CollectionService {
             logger.error("Ошибка при получении списка фильмов", e);
         }
         return movies;
-    }
-
-    private String escapeHtml(String text) {
-        if (text == null) {
-            return "";
-        }
-
-        return text.replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&#39;");
     }
 }

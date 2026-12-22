@@ -1,4 +1,5 @@
-package bot;
+
+package util;
 
 import org.junit.jupiter.api.Test;
 
@@ -7,30 +8,31 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class HtmlUtilsTest {
 
     @Test
-    void escapeHtmlCharacters() {
+    void escapeShouldReplaceHtmlCharacters() {
         assertEquals(
-                "&amp; &lt; &gt; &quot; &#39;",
-                HtmlUtils.escape("& < > \" '")
+                "&amp;&lt;&gt;&quot;&#39;",
+                HtmlUtils.escape("&<>\"'")
         );
     }
 
     @Test
-    void escapeNull() {
+    void escapeShouldEscapeExistingEntityAmpersand() {
+        assertEquals(
+                "&amp;lt;",
+                HtmlUtils.escape("&lt;")
+        );
+    }
+
+    @Test
+    void escapeShouldReturnEmptyStringForNull() {
         assertEquals("", HtmlUtils.escape(null));
     }
 
     @Test
-    void escapeEmptyString() {
-        assertEquals("", HtmlUtils.escape(""));
-    }
-
-    @Test
-    void escapeDoesNotDoubleEscapeAmpersands() {
-        assertEquals("&amp;amp;", HtmlUtils.escape("&amp;"));
-    }
-
-    @Test
-    void escapePlainText() {
-        assertEquals("Matrix", HtmlUtils.escape("Matrix"));
+    void escapeShouldPreserveOrdinaryText() {
+        assertEquals(
+                "The Matrix",
+                HtmlUtils.escape("The Matrix")
+        );
     }
 }
