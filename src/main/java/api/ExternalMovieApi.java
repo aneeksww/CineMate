@@ -1,3 +1,4 @@
+
 package api;
 
 import java.net.http.HttpClient;
@@ -14,18 +15,26 @@ import model.ApiMovie;
 
 public class ExternalMovieApi {
 
-    private final HttpClient client = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
-            .build();
-
+    private final HttpClient client;
     private final String apiKey;
     private final ObjectMapper mapper = new ObjectMapper();
+    private final String apiUrl;
 
     public ExternalMovieApi(String apiKey) {
+        this(apiKey, HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(10))
+                .build(), "https://www.omdbapi.com/");
+    }
+
+    // Конструктор для тестирования
+    public ExternalMovieApi(String apiKey, HttpClient client, String apiUrl) {
         if (apiKey == null || apiKey.trim().isEmpty()) {
             throw new IllegalStateException("OMDb API key not found!");
         }
+
         this.apiKey = apiKey;
+        this.client = client;
+        this.apiUrl = apiUrl;
     }
 
     public ApiMovie searchMovie(String title)
@@ -37,8 +46,9 @@ public class ExternalMovieApi {
 
         String encodedTitle = URLEncoder.encode(title, StandardCharsets.UTF_8);
 
-        String url = "https://www.omdbapi.com/?apikey="
-                + apiKey + "&t=" + encodedTitle;
+        String separator = apiUrl.contains("?") ? "&" : "?";
+        String url = apiUrl + separator
+                + "apikey=" + apiKey + "&t=" + encodedTitle;
 
         URI uri = URI.create(url);
 

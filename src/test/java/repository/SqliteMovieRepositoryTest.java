@@ -119,6 +119,39 @@ class SqliteMovieRepositoryTest {
         assertFalse(result.isSuccess());
     }
 
+
+    @Test
+    void saveMovie_shouldNotCreateDuplicateMovie() throws Exception {
+        ApiMovie movie = new ApiMovie(
+                "tt1234567",
+                "Test Movie",
+                "2020",
+                "Drama, Sci-Fi",
+                "Test description",
+                "8.7"
+        );
+
+        SaveMovieResult firstResult = repository.saveMovie(movie);
+        SaveMovieResult secondResult = repository.saveMovie(movie);
+
+        assertTrue(firstResult.isSuccess());
+        assertTrue(secondResult.isSuccess());
+        assertEquals(firstResult.getMovieId(), secondResult.getMovieId());
+
+        try (Connection connection = testDb.getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "SELECT COUNT(*) FROM movies WHERE external_id = ?")) {
+
+            statement.setString(1, "tt1234567");
+
+            try (ResultSet rs = statement.executeQuery()) {
+                assertTrue(rs.next());
+                assertEquals(1, rs.getInt(1));
+            }
+        }
+    }
+
+
     @Test
     void addMovie_shouldReturnAddedAndAlreadyExists() throws Exception {
         long userId = 12345L;
@@ -139,13 +172,19 @@ class SqliteMovieRepositoryTest {
 
     @Test
     void getGenres_shouldReturnOnlyGenresUsedByApiMovies() throws Exception {
-        int movieId = insertApiMovie("API Movie", 8.5, "Description");
-        insertMovieGenre(movieId, 3);
+        int apiMovieId = insertApiMovie(
+                "API Movie", 8.5, "Description"
+        );
+        int localMovieId = insertMovie();
+
+        insertMovieGenre(apiMovieId, 3);
+        insertMovieGenre(localMovieId, 4);
 
         Map<Integer, String> genres = repository.getGenres();
 
         assertEquals(1, genres.size());
         assertEquals("Драма", genres.get(3));
+        assertFalse(genres.containsKey(4));
     }
 
     @Test

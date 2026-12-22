@@ -284,30 +284,40 @@ public class SqliteMovieRepository implements IMovieRepository {
         if (apiGenres == null || apiGenres.isBlank()) {
             return;
         }
+
         String[] genres = apiGenres.split(", ");
 
-        String sql = "SELECT id FROM genres WHERE name = ?";
+        String selectSql = "SELECT id FROM genres WHERE name = ?";
         String insertSql = "INSERT OR IGNORE INTO movie_genres (movie_id, genre_id) VALUES (?, ?)";
 
-        for (String apiGenre : genres) {
-            String russianGenre = genreMapping.get(apiGenre);
-            if (russianGenre == null) {
-                continue;
-            }
+        List<Integer> genreIds = new ArrayList<>();
 
-            try (PreparedStatement selectStmt = conn.prepareStatement(sql)) {
+        try (PreparedStatement selectStmt = conn.prepareStatement(selectSql)) {
+            for (String apiGenre : genres) {
+                String russianGenre = genreMapping.get(apiGenre);
+
+                if (russianGenre == null) {
+                    continue;
+                }
+
                 selectStmt.setString(1, russianGenre);
+
                 try (ResultSet rs = selectStmt.executeQuery()) {
                     if (rs.next()) {
-                        int genreId = rs.getInt("id");
-                        try (PreparedStatement insertStmt = conn.prepareStatement(insertSql)) {
-                            insertStmt.setInt(1, movieId);
-                            insertStmt.setInt(2, genreId);
-                            insertStmt.executeUpdate();
-                        }
+                        genreIds.add(rs.getInt("id"));
                     }
                 }
             }
+        }
+
+        try (PreparedStatement insertStmt = conn.prepareStatement(insertSql)) {
+            for (int genreId : genreIds) {
+                insertStmt.setInt(1, movieId);
+                insertStmt.setInt(2, genreId);
+                insertStmt.addBatch();
+            }
+
+            insertStmt.executeBatch();
         }
     }
 }
