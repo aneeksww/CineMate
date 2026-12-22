@@ -9,6 +9,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import repository.IMovieRepository;
+import repository.AddMovieResult;
+import repository.SaveMovieResult;
 
 import java.util.Map;
 
@@ -16,7 +18,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-@MockitoSettings(strictness = Strictness.LENIENT)
 class MovieServiceTest {
 
     @Mock
@@ -42,12 +43,14 @@ class MovieServiceTest {
 
     @Test
     void testAddMovie_DelegatesToRepository() {
-        when(mockRepository.addMovie(42L, 7)).thenReturn("✅ Фильм добавлен в твою подборку!");
         MovieService service = createService();
 
-        String result = service.addMovie(42L, 7);
+        when(mockRepository.addMovie(42L, 7))
+                .thenReturn(AddMovieResult.ADDED);
 
-        assertEquals("✅ Фильм добавлен в твою подборку!", result);
+        AddMovieResult result = service.addMovie(42L, 7);
+
+        assertEquals(AddMovieResult.ADDED, result);
         verify(mockRepository).addMovie(42L, 7);
     }
 
@@ -106,15 +109,17 @@ class MovieServiceTest {
     @Test
     void testSaveMovie_DelegatesToRepository() {
         ApiMovie apiMovie = new ApiMovie("tt1", "Matrix", "1999", "Action", "Neo", "8.7");
-        when(mockRepository.saveMovie(apiMovie)).thenReturn(10);
+        SaveMovieResult expected = SaveMovieResult.success(10);
+
+        when(mockRepository.saveMovie(apiMovie)).thenReturn(expected);
         MovieService service = createService();
 
-        int movieId = service.saveMovie(apiMovie);
+        SaveMovieResult result = service.saveMovie(apiMovie);
 
-        assertEquals(10, movieId);
+        assertTrue(result.isSuccess());
+        assertEquals(10, result.getMovieId());
         verify(mockRepository).saveMovie(apiMovie);
     }
-
     @Test
     void testIsPopularMoviesImportCompleted_DelegatesToRepository() {
         when(mockRepository.isPopularMoviesImportCompleted()).thenReturn(true);
@@ -126,10 +131,13 @@ class MovieServiceTest {
 
     @Test
     void testMarkPopularMoviesImportCompleted_DelegatesToRepository() {
+        when(mockRepository.markPopularMoviesImportCompleted()).thenReturn(true);
+
         MovieService service = createService();
 
-        service.markPopularMoviesImportCompleted();
+        boolean result = service.markPopularMoviesImportCompleted();
 
+        assertTrue(result);
         verify(mockRepository).markPopularMoviesImportCompleted();
     }
 }

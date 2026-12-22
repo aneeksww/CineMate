@@ -27,9 +27,7 @@ public class UserSession {
         this.state = state;
     }
 
-    public void clearState() {
-        this.state = State.NONE;
-    }
+
 
     public Integer getTempMovieId() {
         return tempMovieId;
@@ -55,10 +53,7 @@ public class UserSession {
         this.tempApiMovie = tempApiMovie;
     }
 
-    public void clearTempReview() {
-        this.tempMovieId = null;
-        this.tempRating = null;
-    }
+
 
     public void clearAll() {
         this.state = State.NONE;

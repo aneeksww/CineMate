@@ -1,7 +1,7 @@
 package service;
 
 import bot.HtmlUtils;
-import database.DB_connection;
+import database.DBConnection;
 import model.Movie;
 
 import java.sql.Connection;
@@ -17,9 +17,9 @@ import org.slf4j.LoggerFactory;
 public class CollectionService {
 
     private static final Logger logger = LoggerFactory.getLogger(CollectionService.class);
-    private final DB_connection dbConnection;
+    private final DBConnection dbConnection;
 
-    public CollectionService(DB_connection dbConnection) {
+    public CollectionService(DBConnection dbConnection) {
         this.dbConnection = dbConnection;
     }
 

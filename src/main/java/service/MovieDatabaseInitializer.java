@@ -2,6 +2,7 @@ package service;
 
 import java.util.List;
 import model.ApiMovie;
+import repository.SaveMovieResult;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,40 +27,56 @@ public class MovieDatabaseInitializer {
 
         int saved = 0;
         int notFound = 0;
+        int errors = 0;
 
         for (String title : popularMovies) {
 
             logger.info("Ищу фильм: " + title);
 
-            ApiMovie apiMovie = movieService.findMovieByTitle(title);
+            MovieSearchResult result = movieService.searchMovieByTitle(title);
 
-            if (apiMovie == null) {
+            if (result.getStatus() == MovieSearchStatus.NOT_FOUND) {
                 logger.info("Не найден: " + title);
                 notFound++;
                 continue;
             }
 
-            int movieId = movieService.saveMovie(apiMovie);
+            if (result.getStatus() == MovieSearchStatus.ERROR) {
+                logger.error("Ошибка запроса к OMDb для фильма: " + title);
+                errors++;
+                continue;
+            }
 
-            if (movieId != -1) {
+            ApiMovie apiMovie = result.getMovie();
+
+            SaveMovieResult saveResult = movieService.saveMovie(apiMovie);
+
+            if (saveResult.isSuccess()) {
                 saved++;
                 logger.info("Сохранён: " + title);
             } else {
-                notFound++;
+                errors++;
                 logger.error("Ошибка сохранения: " + title);
             }
         }
 
-        if (notFound == 0) {
-            movieService.markPopularMoviesImportCompleted();
-            logger.info("Импорт популярных фильмов успешно завершён.");
+        if (errors == 0) {
+            boolean marked = movieService.markPopularMoviesImportCompleted();
+
+            if (marked) {
+                logger.info("Импорт популярных фильмов завершён. Сохранено: {}, не найдено: {}",
+                        saved, notFound);
+            } else {
+                logger.error("Фильмы сохранены, но не удалось записать статус завершения импорта.");
+            }
         } else {
-            logger.warn("Импорт завершён не полностью. При следующем запуске будет повторена попытка.");
+            logger.warn("При импорте возникли ошибки. При следующем запуске будет повторена попытка.");
         }
 
         logger.info("\nЗагрузка завершена!");
-        logger.info("Успешно обработано: " + saved);
-        logger.warn("Не найдено или не сохранено: " + notFound);
+        logger.info("Успешно сохранено: {}", saved);
+        logger.info("Не найдено: {}", notFound);
+        logger.info("Ошибок: {}", errors);
     }
 
     private final List<String> popularMovies = List.of(

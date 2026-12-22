@@ -17,12 +17,14 @@ public class ReviewCallbackHandler implements ICallbackHandler {
 
     @Override
     public boolean canHandle(String data) {
-        return "my_reviews".equals(data)
-                || "write_review".equals(data)
-                || "delete_review_menu".equals(data)
-                || data.startsWith("revmovie_")
-                || data.startsWith("rating_")
-                || data.startsWith("delreview_");
+        return data != null && (
+                "my_reviews".equals(data)
+                        || "write_review".equals(data)
+                        || "delete_review_menu".equals(data)
+                        || data.matches("revmovie_[1-9]\\d*")
+                        || data.matches("rating_\\d+")
+                        || data.matches("delreview_[1-9]\\d*")
+        );
     }
 
     @Override
@@ -73,6 +75,14 @@ public class ReviewCallbackHandler implements ICallbackHandler {
                         "Сначала выбери фильм для отзыва.", BotKeyboards.backKeyboard());
             }
             int rating = Integer.parseInt(data.substring("rating_".length()));
+
+            if (rating < 1 || rating > 10) {
+                return BotResponse.photo(
+                        "images/rating.jpg",
+                        "Оценка должна быть от 1 до 10. Выбери ещё раз:",
+                        ratingKeyboard()
+                );
+            }
             session.setTempRating(rating);
             session.setState(UserSession.State.AWAITING_REVIEW_COMMENT);
             return BotResponse.photo("images/write_review.jpg",

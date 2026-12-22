@@ -37,3 +37,11 @@ build/
 
 ### Mac OS ###
 .DS_Store
+# Local database
+cinemate.db
+cinemate.db-journal
+*.db
+*.sqlite
+
+# IntelliJ local settings
+.idea/workspace.xml

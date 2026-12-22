@@ -1,7 +1,6 @@
 package repository;
 
-import api.ExternalMovieApi;
-import database.DB_connection;
+import database.DBConnection;
 import model.ApiMovie;
 import model.Movie;
 import org.slf4j.Logger;
@@ -17,13 +16,11 @@ public class SqliteMovieRepository implements IMovieRepository {
 
     private static final Logger log = LoggerFactory.getLogger(SqliteMovieRepository.class);
 
-    private final DB_connection dbConnection;
-    private final ExternalMovieApi externalMovieApi;
+    private final DBConnection dbConnection;
     private final Map<String, String> genreMapping;
 
-    public SqliteMovieRepository(DB_connection dbConnection, ExternalMovieApi externalMovieApi) {
+    public SqliteMovieRepository(DBConnection dbConnection) {
         this.dbConnection = dbConnection;
-        this.externalMovieApi = externalMovieApi;
         this.genreMapping = initializeGenreMapping();
     }
 
@@ -147,11 +144,11 @@ public class SqliteMovieRepository implements IMovieRepository {
     }
 
     @Override
-    public String addMovie(long userId, int movieId) {
+    public AddMovieResult addMovie(long userId, int movieId) {
         String sql = """
-        INSERT OR IGNORE INTO user_movies (tg_id, movie_id)
-        VALUES (?, ?)
-        """;
+    INSERT OR IGNORE INTO user_movies (tg_id, movie_id)
+    VALUES (?, ?)
+    """;
 
         try (Connection conn = dbConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -162,25 +159,24 @@ public class SqliteMovieRepository implements IMovieRepository {
             int rowsAffected = stmt.executeUpdate();
 
             if (rowsAffected == 1) {
-                return "✅ Фильм добавлен в твою подборку!";
+                return AddMovieResult.ADDED;
             } else {
-                return "ℹ️ Этот фильм уже есть в твоей подборке.";
+                return AddMovieResult.ALREADY_EXISTS;
             }
 
         } catch (SQLException e) {
             log.error("Ошибка при добавлении фильма в подборку", e);
-            return "Ошибка при добавлении фильма!";
+            return AddMovieResult.ERROR;
         }
     }
-
     @Override
-    public int saveMovie(ApiMovie apiMovie) {
+    public SaveMovieResult saveMovie(ApiMovie apiMovie) {
         if (apiMovie == null) {
-            return -1;
+        return SaveMovieResult.error();
         }
         if (apiMovie.getImdbId() == null || apiMovie.getImdbId().isBlank()) {
             log.warn("Невозможно сохранить фильм без IMDb ID.");
-            return -1;
+        return SaveMovieResult.error();
         }
 
         String sql = """
@@ -220,21 +216,25 @@ public class SqliteMovieRepository implements IMovieRepository {
 
                 if (movieId == -1) {
                     conn.rollback();
-                    return -1;
+                    return SaveMovieResult.error();
                 }
 
                 saveMovieGenres(conn, movieId, apiMovie.getGenre());
                 conn.commit();
-                return movieId;
+                return SaveMovieResult.success(movieId);
 
             } catch (SQLException e) {
-                conn.rollback();
+                try {
+                    conn.rollback();
+                } catch (SQLException rollbackException) {
+                    e.addSuppressed(rollbackException);
+                }
                 throw e;
             }
 
         } catch (SQLException e) {
             log.error("Ошибка при сохранении фильма", e);
-            return -1;
+            return SaveMovieResult.error();
         }
     }
 
@@ -255,71 +255,19 @@ public class SqliteMovieRepository implements IMovieRepository {
     }
 
     @Override
-    public void markPopularMoviesImportCompleted() {
+    public boolean markPopularMoviesImportCompleted() {
         String sql = "INSERT OR REPLACE INTO app_settings (setting_key, setting_value) VALUES ('popular_movies_loaded', 'true')";
 
         try (Connection conn = dbConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.executeUpdate();
+            return true;
         } catch (SQLException e) {
             log.error("Ошибка при обновлении статуса импорта", e);
-        }
-    }
-
-    @Override
-    public String getBaseMovies() {
-        String sql = "SELECT m.id, m.title, " +
-                "(SELECT g.name FROM movie_genres mg " +
-                " JOIN genres g ON g.id = mg.genre_id " +
-                " WHERE mg.movie_id = m.id LIMIT 1) AS genre " +
-                "FROM movies m " +
-                "WHERE m.source = 'API'";
-        List<Movie> movies = new ArrayList<>();
-
-        try (Connection connection = dbConnection.getConnection();
-             PreparedStatement stmt = connection.prepareStatement(sql);
-             ResultSet rs = stmt.executeQuery()) {
-
-            while (rs.next()) {
-                movies.add(new Movie(
-                        rs.getInt("id"),
-                        rs.getString("title"),
-                        rs.getString("genre"),
-                        ""
-                ));
-            }
-        } catch (SQLException e) {
-            log.error("Ошибка при получении базы фильмов", e);
-            return "Ошибка при получении базы фильмов.";
-        }
-
-        if (movies.isEmpty()) {
-            return "База фильмов пуста.";
-        }
-
-        StringBuilder sb = new StringBuilder("Культовая база:\n\n");
-        for (Movie m : movies) {
-            sb.append("• ").append(m.getTitle())
-                    .append(" (").append(m.getGenre()).append(")\n");
-        }
-        return sb.toString();
-    }
-
-    @Override
-    public boolean isBaseEmpty() {
-        String sql = "SELECT COUNT(*) FROM movies WHERE source = 'API'";
-
-        try (Connection conn = dbConnection.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql);
-             ResultSet rs = stmt.executeQuery()) {
-
-            return rs.next() && rs.getInt(1) == 0;
-
-        } catch (SQLException e) {
-            log.error("Ошибка при проверке пустоты базы", e);
             return false;
         }
     }
+
 
     private double parseRating(String rating) {
         if (rating == null || rating.equals("N/A")) {

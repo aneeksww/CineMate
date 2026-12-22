@@ -1,7 +1,8 @@
 package service;
 
-import database.DB_connection;
+import database.DBConnection;
 import model.Movie;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -21,7 +22,7 @@ import static org.mockito.Mockito.*;
 class SharedCollectionServiceTest {
 
     @Mock
-    private DB_connection mockDb;
+    private DBConnection mockDb;
 
     @Mock
     private Connection mockConnection;
@@ -85,7 +86,7 @@ class SharedCollectionServiceTest {
     }
 
     @Test
-    void testImportSharedCollection_WhenTokenNotFound_ReturnsMinusOne() throws SQLException {
+    void testImportSharedCollection_WhenTokenNotFound() throws SQLException {
         SharedCollectionService service = createService();
 
         when(mockDb.getConnection()).thenReturn(mockConnection);
@@ -93,13 +94,13 @@ class SharedCollectionServiceTest {
         when(mockStatement.executeQuery()).thenReturn(mockResultSet);
         when(mockResultSet.next()).thenReturn(false);
 
-        int result = service.importSharedCollection("bad", 1L);
+        ImportResult result = service.importSharedCollectionResult("bad", 1L);
 
-        assertEquals(-1, result);
+        assertEquals(ImportResult.TOKEN_NOT_FOUND, result);
     }
 
     @Test
-    void testImportSharedCollection_WhenOwnCollection_ReturnsMinusTwo() throws SQLException {
+    void testImportSharedCollection_WhenOwnCollection() throws SQLException {
         SharedCollectionService service = createService();
 
         when(mockDb.getConnection()).thenReturn(mockConnection);
@@ -108,13 +109,13 @@ class SharedCollectionServiceTest {
         when(mockResultSet.next()).thenReturn(true);
         when(mockResultSet.getLong("owner_tg_id")).thenReturn(1L);
 
-        int result = service.importSharedCollection("token", 1L);
+        ImportResult result = service.importSharedCollectionResult("token", 1L);
 
-        assertEquals(-2, result);
+        assertEquals(ImportResult.OWN_COLLECTION, result);
     }
 
     @Test
-    void testImportSharedCollection_ReturnsImportedCount() throws SQLException {
+    void testImportSharedCollection_ReturnsSuccess() throws SQLException {
         SharedCollectionService service = createService();
 
         when(mockDb.getConnection()).thenReturn(mockConnection);
@@ -124,9 +125,9 @@ class SharedCollectionServiceTest {
         when(mockResultSet.getLong("owner_tg_id")).thenReturn(2L);
         when(mockStatement.executeUpdate()).thenReturn(3);
 
-        int result = service.importSharedCollection("token", 1L);
+        ImportResult result = service.importSharedCollectionResult("token", 1L);
 
-        assertEquals(3, result);
+        assertEquals(ImportResult.SUCCESS, result);
     }
 
     @Test

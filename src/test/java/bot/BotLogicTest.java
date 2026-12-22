@@ -8,6 +8,8 @@ import service.CollectionService;
 import service.MovieService;
 import service.ReviewService;
 import service.SharedCollectionService;
+import repository.AddMovieResult;
+import repository.SaveMovieResult;
 
 import java.util.List;
 
@@ -70,9 +72,10 @@ class BotLogicTest {
         MovieService movieService = mock(MovieService.class);
         ApiMovie apiMovie = new ApiMovie("tt1", "Matrix", "1999", "Action", "Neo", "8.7");
         when(movieService.findMovieByTitle("Matrix")).thenReturn(apiMovie);
-        when(movieService.saveMovie(apiMovie)).thenReturn(10);
-        when(movieService.addMovie(1L, 10)).thenReturn("✅ Фильм добавлен в твою подборку!");
-
+        when(movieService.saveMovie(apiMovie))
+                .thenReturn(SaveMovieResult.success(10));
+        when(movieService.addMovie(1L, 10))
+                .thenReturn(AddMovieResult.ADDED);
         BotLogic logic = createLogic(mock(UserData.class), movieService,
                 mock(CollectionService.class), mock(ReviewService.class),
                 mock(SharedCollectionService.class));
@@ -109,11 +112,23 @@ class BotLogicTest {
 
     @Test
     void testCancelClearsState() {
-        BotLogic logic = createLogic();
+        MovieService movieService = mock(MovieService.class);
+
+        BotLogic logic = createLogic(
+                mock(UserData.class),
+                movieService,
+                mock(CollectionService.class),
+                mock(ReviewService.class),
+                mock(SharedCollectionService.class)
+        );
 
         logic.handleCallback(1L, "add_movie");
         BotResponse response = logic.handleCallback(1L, "cancel_add");
 
         assertTrue(response.getText().contains("отменено"));
+
+        logic.handleText(1L, "user", "Matrix");
+
+        verifyNoInteractions(movieService);
     }
 }

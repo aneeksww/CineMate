@@ -2,6 +2,7 @@ package bot;
 
 import model.Movie;
 import service.MovieService;
+import repository.AddMovieResult;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -79,8 +80,15 @@ public class BaseMovieCallbackHandler implements ICallbackHandler {
 
         if (data.startsWith("add_from_base_")) {
             int movieId = Integer.parseInt(data.substring("add_from_base_".length()));
-            String result = movieService.addMovie(userId, movieId);
-            return BotResponse.photo("images/welcome.jpg", result, BotKeyboards.mainMenu());
+            AddMovieResult result = movieService.addMovie(userId, movieId);
+
+            String message = switch (result) {
+                case ADDED -> "✅ Фильм добавлен в твою подборку!";
+                case ALREADY_EXISTS -> "ℹ️ Этот фильм уже есть в твоей подборке.";
+                case ERROR -> "Не удалось добавить фильм. Попробуй ещё раз.";
+            };
+
+            return BotResponse.photo("images/welcome.jpg", message, BotKeyboards.mainMenu());
         }
 
         return BotResponse.textOnly("Неизвестная команда.");

@@ -7,6 +7,8 @@ import service.MovieService;
 import service.ReviewService;
 import data.UserData;
 import service.SharedCollectionService;
+import repository.AddMovieResult;
+import repository.SaveMovieResult;
 
 import java.util.List;
 import java.util.Map;
@@ -76,13 +78,22 @@ public class BotLogic {
             if (apiMovie == null) {
                 return BotResponse.textOnly("Не удалось сохранить фильм. Попробуй ещё раз.");
             }
-            int movieId = movieService.saveMovie(apiMovie);
-            if (movieId == -1) {
+            SaveMovieResult saveResult = movieService.saveMovie(apiMovie);
+            if (!saveResult.isSuccess()) {
                 return BotResponse.textOnly("Не удалось сохранить фильм. Попробуй ещё раз.");
             }
-            String result = movieService.addMovie(userId, movieId);
+
+            int movieId = saveResult.getMovieId();
+            AddMovieResult result = movieService.addMovie(userId, movieId);
             session(userId).clearAll();
-            return BotResponse.photo("images/welcome.jpg", result, BotKeyboards.mainMenu());
+
+            String message = switch (result) {
+                case ADDED -> "✅ Фильм добавлен в твою подборку!";
+                case ALREADY_EXISTS -> "ℹ️ Этот фильм уже есть в твоей подборке.";
+                case ERROR -> "Не удалось добавить фильм. Попробуй ещё раз.";
+            };
+
+            return BotResponse.photo("images/welcome.jpg", message, BotKeyboards.mainMenu());
         }
 
         UserSession session = session(userId);

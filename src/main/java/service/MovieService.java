@@ -1,14 +1,17 @@
 package service;
 
 import api.ExternalMovieApi;
-import database.DB_connection;
+import database.DBConnection;
 import model.ApiMovie;
 import model.Movie;
 import repository.IMovieRepository;
 import repository.SqliteMovieRepository;
-
+import repository.AddMovieResult;
+import repository.SaveMovieResult;
 import java.util.List;
 import java.util.Map;
+
+
 
 public class MovieService {
 
@@ -20,8 +23,8 @@ public class MovieService {
         this.externalMovieApi = externalMovieApi;
     }
 
-    public MovieService(DB_connection dbConnection, ExternalMovieApi externalMovieApi) {
-        this(new SqliteMovieRepository(dbConnection, externalMovieApi), externalMovieApi);
+    public MovieService(DBConnection dbConnection, ExternalMovieApi externalMovieApi) {
+        this(new SqliteMovieRepository(dbConnection), externalMovieApi);
     }
 
     public Map<Integer, String> getGenres() {
@@ -32,8 +35,8 @@ public class MovieService {
         return movieRepository.isPopularMoviesImportCompleted();
     }
 
-    public void markPopularMoviesImportCompleted() {
-        movieRepository.markPopularMoviesImportCompleted();
+    public boolean markPopularMoviesImportCompleted() {
+        return movieRepository.markPopularMoviesImportCompleted();
     }
 
     public List<Movie> getTopMoviesByGenreList(int genreId) {
@@ -44,7 +47,7 @@ public class MovieService {
         return movieRepository.getRandomFromBaseMovie(genreId);
     }
 
-    public String addMovie(long userId, int movieId) {
+    public AddMovieResult addMovie(long userId, int movieId) {
         return movieRepository.addMovie(userId, movieId);
     }
 
@@ -59,7 +62,26 @@ public class MovieService {
         }
     }
 
-    public int saveMovie(ApiMovie apiMovie) {
+    public MovieSearchResult searchMovieByTitle(String title) {
+        try {
+            ApiMovie movie = externalMovieApi.searchMovie(title);
+
+            if (movie == null) {
+                return new MovieSearchResult(MovieSearchStatus.NOT_FOUND, null);
+            }
+
+            return new MovieSearchResult(MovieSearchStatus.FOUND, movie);
+
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return new MovieSearchResult(MovieSearchStatus.ERROR, null);
+
+        } catch (java.io.IOException | IllegalStateException e) {
+            return new MovieSearchResult(MovieSearchStatus.ERROR, null);
+        }
+    }
+
+    public SaveMovieResult saveMovie(ApiMovie apiMovie) {
         return movieRepository.saveMovie(apiMovie);
     }
 }

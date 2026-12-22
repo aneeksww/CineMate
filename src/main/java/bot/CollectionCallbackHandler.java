@@ -27,7 +27,7 @@ public class CollectionCallbackHandler implements ICallbackHandler {
         return "my_movies".equals(data)
                 || "random_mine".equals(data)
                 || "delete_movie_menu".equals(data)
-                || (data.startsWith("delete_") && !"delete_review_menu".equals(data))
+                || data.matches("delete_\\d+")
                 || "share_collection".equals(data)
                 || "revoke_share".equals(data)
                 || data.startsWith("import_shared_");
@@ -61,10 +61,16 @@ public class CollectionCallbackHandler implements ICallbackHandler {
                     "🗑 <b>Выберите фильм, который хотите удалить:</b>", deleteMovieKeyboard(userId));
         }
 
-        if (data.startsWith("delete_") && !"delete_review_menu".equals(data)) {
+        if (data.matches("delete_\\d+")) {
             int movieId = Integer.parseInt(data.substring("delete_".length()));
-            return BotResponse.photo("images/my_movies.jpg",
-                    collectionService.deleteFromUserCollection(userId, movieId), BotKeyboards.backKeyboard());
+            String result = collectionService.deleteFromUserCollection(userId, movieId);
+            session.clearAll();
+
+            return BotResponse.photo(
+                    "images/my_movies.jpg",
+                    result,
+                    BotKeyboards.backKeyboard()
+            );
         }
 
         if ("share_collection".equals(data)) {
@@ -82,8 +88,8 @@ public class CollectionCallbackHandler implements ICallbackHandler {
                 return BotResponse.textOnly("Не удалось создать ссылку. Попробуй ещё раз.");
             }
 
-            String link = "https://t.me/" + botUsername + "?start=share_" + token;
-
+            String link = "<a href=\"https://t.me/" + botUsername
+                    + "?start=share_" + token + "\">Открыть подборку в Telegram</a>";
             return BotResponse.photo("images/my_movies.jpg",
                     "🔗 <b>Ссылка на твою подборку готова!</b>\n\n" +
                             "Отправь её другу, чтобы он мог посмотреть твою коллекцию " +
@@ -131,8 +137,7 @@ public class CollectionCallbackHandler implements ICallbackHandler {
         List<Movie> movies = collectionService.getUserMoviesList(userId);
         List<List<Button>> rows = new ArrayList<>();
         for (Movie m : movies) {
-            rows.add(List.of(new Button("❌ " + HtmlUtils.escape(m.getTitle()), "delete_" + m.getId())));
-        }
+            rows.add(List.of(new Button("❌ " + m.getTitle(), "delete_" + m.getId())));        }
         rows.add(List.of(new Button("⬅ Назад", "cancel_delete")));
         return rows;
     }

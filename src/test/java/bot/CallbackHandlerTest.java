@@ -3,6 +3,7 @@ package bot;
 import model.Movie;
 import service.ImportResult;
 import model.Review;
+import repository.AddMovieResult;
 import org.junit.jupiter.api.Test;
 import service.CollectionService;
 import service.MovieService;
@@ -27,6 +28,10 @@ class CallbackHandlerTest {
         assertTrue(handler.canHandle("rating_9"));
         assertTrue(handler.canHandle("delreview_5"));
         assertFalse(handler.canHandle("my_movies"));
+        assertFalse(handler.canHandle(null));
+        assertFalse(handler.canHandle("revmovie_abc"));
+        assertFalse(handler.canHandle("rating_abc"));
+        assertFalse(handler.canHandle("delreview_abc"));
     }
 
     @Test
@@ -49,6 +54,7 @@ class CallbackHandlerTest {
         BotResponse response = handler.handle(1L, "delreview_5", new UserSession());
 
         assertTrue(response.getText().contains("удалён"));
+
         verify(service).deleteReview(1L, 5);
     }
 
@@ -67,7 +73,8 @@ class CallbackHandlerTest {
     @Test
     void testBaseMovieCallbackHandlerAddFromBase() {
         MovieService service = mock(MovieService.class);
-        when(service.addMovie(1L, 10)).thenReturn("✅ Фильм добавлен в твою подборку!");
+        when(service.addMovie(anyLong(), anyInt()))
+                .thenReturn(AddMovieResult.ADDED);
         BaseMovieCallbackHandler handler = new BaseMovieCallbackHandler(service);
 
         BotResponse response = handler.handle(1L, "add_from_base_10", new UserSession());
@@ -91,6 +98,30 @@ class CallbackHandlerTest {
         assertTrue(handler.canHandle("revoke_share"));
         assertTrue(handler.canHandle("import_shared_abc"));
         assertFalse(handler.canHandle("delete_review_menu"));
+        assertFalse(handler.canHandle("delete_abc"));
+        assertFalse(handler.canHandle("delete_"));
+    }
+
+    @Test
+    void testCollectionCallbackHandlerDeleteMovieClearsState() {
+        CollectionService service = mock(CollectionService.class);
+        when(service.deleteFromUserCollection(1L, 5))
+                .thenReturn("Фильм удалён.");
+
+        CollectionCallbackHandler handler = new CollectionCallbackHandler(
+                "test_bot",
+                service,
+                mock(SharedCollectionService.class)
+        );
+
+        UserSession session = new UserSession();
+        session.setState(UserSession.State.AWAITING_DELETE);
+
+        BotResponse response = handler.handle(1L, "delete_5", session);
+
+        assertTrue(response.getText().contains("удалён"));
+        assertEquals(UserSession.State.NONE, session.getState());
+        verify(service).deleteFromUserCollection(1L, 5);
     }
 
     @Test

@@ -1,6 +1,6 @@
 package service;
 
-import database.DB_connection;
+import database.DBConnection;
 import model.Movie;
 
 import java.security.SecureRandom;
@@ -20,10 +20,10 @@ public class SharedCollectionService {
     private static final Logger logger =
             LoggerFactory.getLogger(SharedCollectionService.class);
 
-    private final DB_connection dbConnection;
+    private final DBConnection dbConnection;
     private final SecureRandom random = new SecureRandom();
 
-    public SharedCollectionService(DB_connection dbConnection) {
+    public SharedCollectionService(DBConnection dbConnection) {
         this.dbConnection = dbConnection;
     }
 
@@ -117,34 +117,36 @@ public class SharedCollectionService {
         }
     }
 
-    // Импорт всей чужой коллекции (число вставленных строк; -1/-2 — ошибки)
-    public int importSharedCollection(String token, long recipientId) {
+    // Импорт всей чужой коллекции
+    public ImportResult importSharedCollectionResult(String token, long recipientId) {
 
         String checkSql = """
-                SELECT owner_tg_id
-                FROM shared_collections
-                WHERE token = ?
-                """;
+            SELECT owner_tg_id
+            FROM shared_collections
+            WHERE token = ?
+            """;
 
         String importSql = """
-                INSERT OR IGNORE INTO user_movies (tg_id, movie_id)
-                SELECT ?, um.movie_id
-                FROM user_movies um
-                JOIN shared_collections sc
-                    ON sc.owner_tg_id = um.tg_id
-                WHERE sc.token = ?
-                """;
+            INSERT OR IGNORE INTO user_movies (tg_id, movie_id)
+            SELECT ?, um.movie_id
+            FROM user_movies um
+            JOIN shared_collections sc
+                ON sc.owner_tg_id = um.tg_id
+            WHERE sc.token = ?
+            """;
 
         try (Connection connection = dbConnection.getConnection()) {
 
             try (PreparedStatement checkStmt = connection.prepareStatement(checkSql)) {
                 checkStmt.setString(1, token);
+
                 try (ResultSet rs = checkStmt.executeQuery()) {
                     if (!rs.next()) {
-                        return -1;
+                        return ImportResult.TOKEN_NOT_FOUND;
                     }
+
                     if (rs.getLong("owner_tg_id") == recipientId) {
-                        return -2;
+                        return ImportResult.OWN_COLLECTION;
                     }
                 }
             }
@@ -152,23 +154,15 @@ public class SharedCollectionService {
             try (PreparedStatement importStmt = connection.prepareStatement(importSql)) {
                 importStmt.setLong(1, recipientId);
                 importStmt.setString(2, token);
-                return importStmt.executeUpdate();
+                importStmt.executeUpdate();
+
+                return ImportResult.SUCCESS;
             }
 
         } catch (SQLException e) {
             logger.error("Ошибка при импорте расшаренной коллекции", e);
-            return -1;
+            return ImportResult.ERROR;
         }
-    }
-
-    // Импорт всей чужой коллекции (enum-результат)
-    public ImportResult importSharedCollectionResult(String token, long recipientId) {
-        int result = importSharedCollection(token, recipientId);
-        return switch (result) {
-            case -2 -> ImportResult.OWN_COLLECTION;
-            case -1 -> ImportResult.TOKEN_NOT_FOUND;
-            default -> ImportResult.SUCCESS;
-        };
     }
 
     // Отзыв ссылки владельцем

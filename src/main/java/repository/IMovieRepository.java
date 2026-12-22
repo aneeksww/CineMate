@@ -14,15 +14,13 @@ public interface IMovieRepository {
 
     Movie getRandomFromBaseMovie(int genreId);
 
-    String addMovie(long userId, int movieId);
+    AddMovieResult addMovie(long userId, int movieId);
 
-    int saveMovie(ApiMovie apiMovie);
+    SaveMovieResult saveMovie(ApiMovie apiMovie);
 
     boolean isPopularMoviesImportCompleted();
 
-    void markPopularMoviesImportCompleted();
+    boolean markPopularMoviesImportCompleted();
 
-    String getBaseMovies();
 
-    boolean isBaseEmpty();
 }

@@ -12,6 +12,7 @@ import org.telegram.telegrambots.meta.generics.TelegramClient;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardButton;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardRow;
+import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,6 +58,17 @@ public class CineMateBot implements LongPollingUpdateConsumer {
                     long chatId = update.getCallbackQuery().getMessage().getChatId();
                     int messageId = update.getCallbackQuery().getMessage().getMessageId();
                     long userId = update.getCallbackQuery().getFrom().getId();
+                    String callbackQueryId = update.getCallbackQuery().getId();
+
+                    try {
+                        telegramClient.execute(
+                                AnswerCallbackQuery.builder()
+                                        .callbackQueryId(callbackQueryId)
+                                        .build()
+                        );
+                    } catch (TelegramApiException e) {
+                        log.warn("Не удалось подтвердить callback query", e);
+                    }
 
                     deleteMessage(chatId, messageId);
 
