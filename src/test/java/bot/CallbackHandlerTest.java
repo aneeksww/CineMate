@@ -17,6 +17,64 @@ import static org.mockito.Mockito.*;
 
 class CallbackHandlerTest {
 
+
+    @Test
+    void testReviewCallbackHandlerRejectsDeleteWithoutMenu() {
+        ReviewService service = mock(ReviewService.class);
+        ReviewCallbackHandler handler = new ReviewCallbackHandler(service);
+
+        UserSession session = new UserSession();
+
+        handler.handle(1L, "delreview_5", session);
+
+        verify(service, never()).deleteReview(1L, 5);
+    }
+
+    @Test
+    void testReviewCallbackHandlerCancelClearsState() {
+        ReviewService service = mock(ReviewService.class);
+        ReviewCallbackHandler handler = new ReviewCallbackHandler(service);
+
+        UserSession session = new UserSession();
+        session.setState(UserSession.State.AWAITING_REVIEW_MOVIE);
+
+        BotResponse response = handler.handle(1L, "cancel_review", session);
+
+        assertTrue(response.getText().contains("отменено"));
+        assertEquals(UserSession.State.NONE, session.getState());
+    }
+
+    @Test
+    void testReviewCallbackHandlerRejectsOldMovieButton() {
+        ReviewService service = mock(ReviewService.class);
+        ReviewCallbackHandler handler = new ReviewCallbackHandler(service);
+
+        UserSession session = new UserSession();
+
+        BotResponse response = handler.handle(1L, "revmovie_5", session);
+
+        assertTrue(response.getText().contains("Сначала выбери фильм"));
+        verify(service, never()).getUserMoviesForReview(1L);
+    }
+
+    @Test
+    void testReviewCallbackHandlerRejectsInvalidCallbacks() {
+        ReviewService service = mock(ReviewService.class);
+        ReviewCallbackHandler handler = new ReviewCallbackHandler(service);
+
+        UserSession session = new UserSession();
+
+        assertFalse(handler.canHandle("revmovie_1234567890"));
+        assertFalse(handler.canHandle("delreview_1234567890"));
+        assertFalse(handler.canHandle("rating_999"));
+
+        assertDoesNotThrow(() ->
+                handler.handle(1L, "delreview_1234567890", session));
+
+        assertDoesNotThrow(() ->
+                handler.handle(1L, "revmovie_abc", session));
+    }
+
     @Test
     void testReviewCallbackHandlerCanHandle() {
         ReviewCallbackHandler handler = new ReviewCallbackHandler(mock(ReviewService.class));
@@ -45,18 +103,33 @@ class CallbackHandlerTest {
         assertTrue(response.getText().contains("Сначала выбери фильм"));
     }
 
+
     @Test
     void testReviewCallbackHandlerDeleteReview() {
         ReviewService service = mock(ReviewService.class);
-        when(service.deleteReview(1L, 5)).thenReturn("🗑 Отзыв удалён.");
+
+        Review review = mock(Review.class);
+        when(review.getId()).thenReturn(5);
+
+        when(service.getUserReviewsList(1L))
+                .thenReturn(List.of(review));
+
+        when(service.deleteReview(1L, 5))
+                .thenReturn("🗑 Отзыв удалён.");
+
         ReviewCallbackHandler handler = new ReviewCallbackHandler(service);
 
-        BotResponse response = handler.handle(1L, "delreview_5", new UserSession());
+        UserSession session = new UserSession();
+        session.setState(UserSession.State.AWAITING_REVIEW_DELETE);
+
+        BotResponse response = handler.handle(1L, "delreview_5", session);
 
         assertTrue(response.getText().contains("удалён"));
+        assertEquals(UserSession.State.NONE, session.getState());
 
         verify(service).deleteReview(1L, 5);
     }
+
 
     @Test
     void testBaseMovieCallbackHandlerCanHandle() {
