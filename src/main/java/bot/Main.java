@@ -1,3 +1,4 @@
+
 package bot;
 
 import api.ExternalMovieApi;
@@ -47,6 +48,7 @@ public class Main {
         }
 
         ExternalMovieApi externalMovieApi = new ExternalMovieApi(omdbApiKey);
+
         SqliteMovieRepository movieRepository =
                 new SqliteMovieRepository(dbConnection);
 
@@ -55,19 +57,30 @@ public class Main {
 
         CollectionService collectionService =
                 new CollectionService(movieRepository);
-        ReviewService reviewService = new ReviewService(dbConnection);
-        SharedCollectionService sharedCollectionService = new SharedCollectionService(dbConnection);
+
+        ReviewService reviewService =
+                new ReviewService(movieRepository);
+
+        SharedCollectionService sharedCollectionService =
+                new SharedCollectionService(dbConnection);
 
         UserData userData = new UserData(dbConnection);
 
-        MovieDatabaseInitializer initializer = new MovieDatabaseInitializer(movieService);
+        MovieDatabaseInitializer initializer =
+                new MovieDatabaseInitializer(movieService);
+
         initializer.fillDatabase();
 
-        TelegramBotsLongPollingApplication botsApplication = new TelegramBotsLongPollingApplication();
+        TelegramBotsLongPollingApplication botsApplication =
+                new TelegramBotsLongPollingApplication();
 
         CineMateBot bot = new CineMateBot(
-                botToken, movieService, collectionService,
-                reviewService, userData, sharedCollectionService,
+                botToken,
+                movieService,
+                collectionService,
+                reviewService,
+                userData,
+                sharedCollectionService,
                 botUsername
         );
 

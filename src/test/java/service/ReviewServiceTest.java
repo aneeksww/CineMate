@@ -4,6 +4,7 @@ package service;
 import database.DBConnection;
 import model.Movie;
 import model.Review;
+import repository.SqliteMovieRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -39,7 +40,9 @@ class ReviewServiceTest {
             }
         };
 
-        reviewService = new ReviewService(dbConnection);
+        reviewService = new ReviewService(
+                new SqliteMovieRepository(dbConnection)
+        );
 
         try (Connection connection = dbConnection.getConnection();
              Statement statement = connection.createStatement()) {
@@ -131,13 +134,17 @@ class ReviewServiceTest {
         }
     }
 
-    private DBConnection createFailingConnection() {
-        return new DBConnection() {
+    private ReviewService createFailingService() {
+        DBConnection failingConnection = new DBConnection() {
             @Override
             public Connection getConnection() throws SQLException {
                 throw new SQLException("Test database error");
             }
         };
+
+        return new ReviewService(
+                new SqliteMovieRepository(failingConnection)
+        );
     }
 
     @Test
@@ -178,8 +185,7 @@ class ReviewServiceTest {
 
     @Test
     void testGetUserReviewsWhenDatabaseFailsReturnsError() {
-        ReviewService service =
-                new ReviewService(createFailingConnection());
+        ReviewService service = createFailingService();
 
         String result = service.getUserReviews(100L);
 
@@ -215,8 +221,7 @@ class ReviewServiceTest {
 
     @Test
     void testGetUserReviewsListWhenDatabaseFailsReturnsEmptyList() {
-        ReviewService service =
-                new ReviewService(createFailingConnection());
+        ReviewService service = createFailingService();
 
         List<Review> reviews = service.getUserReviewsList(100L);
 
@@ -256,8 +261,7 @@ class ReviewServiceTest {
 
     @Test
     void testGetUserMoviesForReviewWhenDatabaseFailsReturnsEmptyList() {
-        ReviewService service =
-                new ReviewService(createFailingConnection());
+        ReviewService service = createFailingService();
 
         List<Movie> movies = service.getUserMoviesForReview(100L);
 
@@ -324,8 +328,7 @@ class ReviewServiceTest {
 
     @Test
     void testDeleteReviewWhenDatabaseFailsReturnsError() {
-        ReviewService service =
-                new ReviewService(createFailingConnection());
+        ReviewService service = createFailingService();
 
         String result = service.deleteReview(100L, 1);
 
@@ -352,8 +355,7 @@ class ReviewServiceTest {
 
     @Test
     void testAddReviewWhenDatabaseFailsReturnsError() {
-        ReviewService service =
-                new ReviewService(createFailingConnection());
+        ReviewService service = createFailingService();
 
         String result =
                 service.addReview(100L, 1, 10, "Отличный фильм!");
